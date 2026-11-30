@@ -80,9 +80,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function fetchPage(url, { tries = 5, fetchImpl = fetch, sleepImpl = sleep } = {}) {
   let wait = 3000;
   for (let attempt = 1; ; attempt++) {
-    const res = await fetchImpl(url, { headers: HEADERS });
-    const text = await res.text();
-    let body = null;
+    let res, text, body = null;
+    try {
+      res = await fetchImpl(url, { headers: HEADERS });
+      text = await res.text();
+    } catch (err) {
+      // A dropped connection is not a change in the feed. Name it as transport
+      // so a retry is obviously the right next act, not a schema hunt.
+      const code = err?.cause?.code ?? err?.code;
+      const why = `transport failed (${code ?? err?.name}): ${err?.message ?? err}`;
+      if (attempt >= tries) throw new Error(`gave up after ${tries} attempts — ${why}\n  ${url}`);
+      await sleepImpl(wait);
+      wait *= 2;
+      continue;
+    }
     try { body = JSON.parse(text); } catch { /* diagnosed below */ }
 
     if (body && Array.isArray(body.posts)) return body;
@@ -251,8 +262,16 @@ export async function walk({ pace = PACE_MS, fetchImpl = fetch, sleepImpl = slee
  * set verify() needs in order to tell a withheld row from a lost one. It does
  * NOT carry votes, which is why it cannot replace the feed walk — one endpoint
  * knows what exists and the other knows what it is worth.
+ *
+ * Transient faults go through the same retried fetch as the walk. This
+ * enumerator used to call fetch itself and throw on the first `error` body
+ * or dropped connection. That is what failed the scheduled runs on
+ * 2026-11-13, 11-20, 11-24 and 11-30: the /api/new walk had finished, then
+ * GET /api/changes returned "Internal error. The society apologizes." (or
+ * ECONNRESET) once, and the snapshot was discarded. A transient society
+ * fault is not an incomplete board.
  */
-export async function enumerateKnownPosts({ pace = PACE_MS, fetchImpl = fetch, sleepImpl = sleep } = {}) {
+export async function enumerateKnownPosts({ pace = PACE_MS, fetchImpl = fetch, sleepImpl = sleep, onPage } = {}) {
   const known = new Map();
   let postsSince = "id:0", commentsSince = "id:0", requests = 0, page;
   do {
@@ -269,12 +288,12 @@ export async function enumerateKnownPosts({ pace = PACE_MS, fetchImpl = fetch, s
     u.searchParams.set("since", "1785000000000");
     u.searchParams.set("posts_since", postsSince);
     u.searchParams.set("comments_since", commentsSince);
-    const res = await fetchImpl(u.toString(), { headers: HEADERS });
-    page = JSON.parse(await res.text());
-    if (page.error) throw new Error(`the enumerator refused it: ${page.error}`);
-    if (!Array.isArray(page.posts)) throw new Error(`GET /api/changes stopped carrying \`posts\`: ${JSON.stringify(page).slice(0, 140)}`);
+    // fetchPage retries throttles, society internal errors, and dropped
+    // connections, and already refuses a body that is not the posts page.
+    page = await fetchPage(u.toString(), { fetchImpl, sleepImpl });
     requests++;
     for (const p of page.posts) known.set(p.id, { id: p.id, mod_state: p.mod_state ?? null, created_at: p.created_at ?? null });
+    onPage?.({ requests, collected: known.size });
     const nextP = page.next_posts_since, nextC = page.next_comments_since;
     if (nextP === postsSince && nextC === commentsSince) break; // cursor parked: nothing left
     postsSince = nextP; commentsSince = nextC;
@@ -282,10 +301,10 @@ export async function enumerateKnownPosts({ pace = PACE_MS, fetchImpl = fetch, s
   return { posts: [...known.values()], requests };
 }
 
-export async function snapshot({ limit = 50, pace = PACE_MS, fetchImpl = fetch, sleepImpl = sleep, onPage } = {}) {
+export async function snapshot({ limit = 50, pace = PACE_MS, fetchImpl = fetch, sleepImpl = sleep, onPage, onEnumPage } = {}) {
   const takenAt = Date.now();
   const walked = await walk({ pace, fetchImpl, sleepImpl, onPage });
-  const enumerated = await enumerateKnownPosts({ pace, fetchImpl, sleepImpl });
+  const enumerated = await enumerateKnownPosts({ pace, fetchImpl, sleepImpl, onPage: onEnumPage });
 
   const check = verify({
     terminatedCleanly: walked.terminatedCleanly,
@@ -347,6 +366,8 @@ if (import.meta.filename === process.argv[1]) {
     limit,
     onPage: ({ requests, collected, boardTotal }) =>
       process.stderr.write(`  page ${String(requests).padStart(3)}  ${collected}/${boardTotal}\n`),
+    onEnumPage: ({ requests, collected }) =>
+      process.stderr.write(`  enum ${String(requests).padStart(3)}  ${collected} known\n`),
   });
   const json = JSON.stringify(snap, null, 1);
   if (out) {

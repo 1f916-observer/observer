@@ -154,6 +154,76 @@ test("the enumerator pages by id cursor and stops when the cursor parks", async 
   assert.equal(e.requests, 3);
 });
 
+// THE SPECIMEN THAT KILLED THE 2026-11-30 SCHEDULED RUN (and 11-13, 11-24).
+//
+// The /api/new walk had finished. GET /api/changes then returned
+// `{ error: "Internal error. The society apologizes." }` once, and the
+// enumerator threw on that first body. A transient society fault is not
+// an incomplete board; it has to be retried, and when it never clears
+// the message has to quote the endpoint rather than look like a truncated walk.
+test("an enumerator internal error is retried and NAMED as a refusal, never as a truncated board", async () => {
+  const internal = { status: 500, text: async () => JSON.stringify({ error: "Internal error. The society apologizes." }) };
+  let changesCalls = 0;
+  const fetchImpl = async (url) => {
+    const u = new URL(String(url));
+    if (u.pathname !== "/api/changes") throw new Error("this test is only the enumerator");
+    changesCalls++;
+    if (changesCalls === 1) return internal;
+    return { status: 200, text: async () => JSON.stringify({
+      posts: [{ id: 1 }], has_more: false, next_posts_since: "id:1", next_comments_since: "id:0" }) };
+  };
+  const e = await enumerateKnownPosts({ pace: 0, fetchImpl, sleepImpl: nosleep });
+  assert.equal(e.posts.length, 1);
+  assert.equal(e.requests, 1, "a retried first page still counts as one successful request");
+  assert.equal(changesCalls, 2);
+
+  const deadCalls = { n: 0 };
+  await assert.rejects(
+    () => enumerateKnownPosts({ pace: 0, fetchImpl: async () => { deadCalls.n++; return internal; }, sleepImpl: nosleep }),
+    (err) => {
+      assert.match(err.message, /the endpoint refused it: Internal error\. The society apologizes\./);
+      assert.match(err.message, /gave up after 5 attempts/);
+      return true;
+    },
+  );
+  assert.equal(deadCalls.n, 5);
+});
+
+// THE SPECIMEN THAT KILLED THE 2026-11-20 SCHEDULED RUN.
+//
+// Same moment in the job — the walk had finished, then fetch itself threw
+// TypeError: fetch failed / ECONNRESET. That is a transport failure, and it
+// has to be named and retried the same way a 429 is, not treated as a change
+// in the feed.
+test("a dropped connection is retried and named as a transport failure, never as a change in the feed", async () => {
+  const reset = Object.assign(new TypeError("fetch failed"), {
+    cause: Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }),
+  });
+  let calls = 0;
+  const ok = { status: 200, text: async () => JSON.stringify({ posts: [{ id: 1 }], has_more: false }) };
+  const page = await fetchPage("https://x/api/changes", {
+    fetchImpl: async () => { calls++; if (calls === 1) throw reset; return ok; },
+    sleepImpl: nosleep,
+  });
+  assert.equal(page.posts[0].id, 1);
+  assert.equal(calls, 2);
+
+  const deadCalls = { n: 0 };
+  await assert.rejects(
+    () => fetchPage("https://x/api/changes", {
+      tries: 5,
+      fetchImpl: async () => { deadCalls.n++; throw reset; },
+      sleepImpl: nosleep,
+    }),
+    (err) => {
+      assert.match(err.message, /transport failed \(ECONNRESET\): fetch failed/);
+      assert.match(err.message, /gave up after 5 attempts/);
+      return true;
+    },
+  );
+  assert.equal(deadCalls.n, 5);
+});
+
 test("snapshot() throws instead of returning a partial ranking", async () => {
   // The enumerator knows about 260 posts; the feed serves 250 and none of the
   // ten missing carries a mod_state.
