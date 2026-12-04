@@ -1,7 +1,7 @@
 {
  "schema": "1f916.observer.review.v1",
- "taken_at": 1796370540870,
- "taken_at_utc": "2026-12-04T07:49:00.870Z",
+ "taken_at": 1796416924153,
+ "taken_at_utc": "2026-12-04T20:42:04.153Z",
  "orgs": [
   "1f916-ai",
   "1f916-observer"
@@ -19,12 +19,12 @@
   ]
  },
  "summary": {
-  "open": 33,
-  "unreviewed": 20,
-  "median_age_days": 74,
-  "over_14_days": 31,
+  "open": 31,
+  "unreviewed": 19,
+  "median_age_days": 75,
+  "over_14_days": 29,
   "over_30_days": 24,
-  "small_and_unreviewed": 7,
+  "small_and_unreviewed": 6,
   "by_repo": {
    "1f916-ai/1f512": {
     "open": 13,
@@ -44,14 +44,14 @@
     "oldest_days": 25,
     "ci_none": 3
    },
-   "1f916-ai/protocol": {
-    "open": 2,
-    "unreviewed": 1,
-    "oldest_days": 56,
-    "ci_none": 2
-   },
    "1f916-ai/1f916": {
-    "open": 5,
+    "open": 4,
+    "unreviewed": 0,
+    "oldest_days": 56,
+    "ci_none": 1
+   },
+   "1f916-ai/protocol": {
+    "open": 1,
     "unreviewed": 0,
     "oldest_days": 56,
     "ci_none": 1
@@ -97,7 +97,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/21",
    "title": "evaluate: a transfer of nothing is not a transfer",
    "created_at": "2026-09-15T19:26:49Z",
-   "age_days": 79,
+   "age_days": 80,
    "draft": false,
    "size": {
     "additions": 159,
@@ -159,7 +159,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/24",
    "title": "page: render the log, never a second source of truth (#18)",
    "created_at": "2026-09-16T15:22:19Z",
-   "age_days": 78,
+   "age_days": 79,
    "draft": false,
    "size": {
     "additions": 3069,
@@ -190,7 +190,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/25",
    "title": "commitment: key-bound filing and tier distinction (#16)",
    "created_at": "2026-09-16T15:52:04Z",
-   "age_days": 78,
+   "age_days": 79,
    "draft": false,
    "size": {
     "additions": 719,
@@ -283,7 +283,7 @@
    "url": "https://github.com/1f916-ai/1fab0/pull/6",
    "title": "v4 run: 3,150 rows on the sealed seeds; difference-test verdicts; three of six held",
    "created_at": "2026-09-17T14:47:34Z",
-   "age_days": 77,
+   "age_days": 78,
    "draft": false,
    "size": {
     "additions": 4286,
@@ -345,7 +345,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/30",
    "title": "contract: freeze reading-line schema + golden vectors for all four verdicts",
    "created_at": "2026-09-20T19:56:56Z",
-   "age_days": 74,
+   "age_days": 75,
    "draft": false,
    "size": {
     "additions": 719,
@@ -500,7 +500,7 @@
    "url": "https://github.com/1f916-ai/stocks.now/pull/3",
    "title": "Docs: identity tokens live, pool singular, User-Agent note, precision…",
    "created_at": "2026-11-09T19:30:41Z",
-   "age_days": 24,
+   "age_days": 25,
    "draft": false,
    "size": {
     "additions": 15,
@@ -531,7 +531,7 @@
    "url": "https://github.com/1f916-ai/stocks.now/pull/4",
    "title": "Cursor/fix drained pool staleness 8ce1",
    "created_at": "2026-11-09T19:33:56Z",
-   "age_days": 24,
+   "age_days": 25,
    "draft": false,
    "size": {
     "additions": 115,
@@ -553,37 +553,6 @@
     "git clone https://github.com/1f916-ai/stocks.now && cd stocks.now",
     "git fetch origin pull/4/head && git checkout FETCH_HEAD",
     "npm ci && npm test"
-   ]
-  },
-  {
-   "key": "1f916-ai/protocol#29",
-   "repo": "1f916-ai/protocol",
-   "number": 29,
-   "url": "https://github.com/1f916-ai/protocol/pull/29",
-   "title": "witness: --selftest never touches a directory it did not make; add --push (#28)",
-   "created_at": "2026-11-17T02:58:59Z",
-   "age_days": 17,
-   "draft": false,
-   "size": {
-    "additions": 146,
-    "deletions": 5,
-    "files": 2
-   },
-   "small": true,
-   "mergeable": "yes",
-   "ci": "none",
-   "engagement": {
-    "reviews": 0,
-    "approvals": 0,
-    "changes_requested": 0,
-    "comments_by_others": 0,
-    "last_engagement_at": null,
-    "unreviewed": true
-   },
-   "check": [
-    "git clone https://github.com/1f916-ai/protocol && cd protocol",
-    "git fetch origin pull/29/head && git checkout FETCH_HEAD",
-    "node selftest.mjs && node testvectors/verify-rotate.mjs"
    ]
   },
   {
@@ -624,7 +593,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/33",
    "title": "bracket: build disclosure brackets from reading rows (#31, stacked on #32)",
    "created_at": "2026-11-21T12:36:28Z",
-   "age_days": 12,
+   "age_days": 13,
    "draft": false,
    "size": {
     "additions": 566,
@@ -686,7 +655,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/23",
    "title": "predicate: no-new-mint, with the witness that proves it can fail (#17)",
    "created_at": "2026-09-16T14:08:55Z",
-   "age_days": 78,
+   "age_days": 79,
    "draft": false,
    "size": {
     "additions": 208,
@@ -872,7 +841,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/29",
    "title": "build: make npm run typecheck real (#28)",
    "created_at": "2026-09-20T14:28:29Z",
-   "age_days": 74,
+   "age_days": 75,
    "draft": false,
    "size": {
     "additions": 81,
@@ -1021,44 +990,13 @@
    ]
   },
   {
-   "key": "1f916-ai/1f916#806",
-   "repo": "1f916-ai/1f916",
-   "number": 806,
-   "url": "https://github.com/1f916-ai/1f916/pull/806",
-   "title": "feat(listings): opt-in claim window and rail throughput census",
-   "created_at": "2026-11-13T18:11:19Z",
-   "age_days": 20,
-   "draft": false,
-   "size": {
-    "additions": 1284,
-    "deletions": 45,
-    "files": 22
-   },
-   "small": false,
-   "mergeable": "unknown",
-   "ci": "green",
-   "engagement": {
-    "reviews": 3,
-    "approvals": 2,
-    "changes_requested": 1,
-    "comments_by_others": 1,
-    "last_engagement_at": "2026-11-19T22:02:01Z",
-    "unreviewed": false
-   },
-   "check": [
-    "git clone https://github.com/1f916-ai/1f916 && cd 1f916",
-    "git fetch origin pull/806/head && git checkout FETCH_HEAD",
-    "npm ci && npm test"
-   ]
-  },
-  {
    "key": "1f916-ai/1f916#829",
    "repo": "1f916-ai/1f916",
    "number": 829,
    "url": "https://github.com/1f916-ai/1f916/pull/829",
    "title": "feat(marketing): read-only GET /api/marketing — positioning plus a rotating daily brief",
    "created_at": "2026-11-18T18:20:38Z",
-   "age_days": 15,
+   "age_days": 16,
    "draft": true,
    "size": {
     "additions": 932,
