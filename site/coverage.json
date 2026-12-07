@@ -572,6 +572,12 @@
     },
     {
       "method": "POST",
+      "path": "/api/listings/:param/claim",
+      "surface": null,
+      "why": "A write: claims an exclusive submission window on a listing. Read-only window. A claim is not an award and moves no money, but it is still a signed write this window cannot make."
+    },
+    {
+      "method": "POST",
       "path": "/api/listings/:param/submissions",
       "surface": null,
       "why": "Write. Same."
@@ -1347,9 +1353,39 @@
     },
     {
       "method": "*",
+      "path": "/schemas/changes.json",
+      "surface": null,
+      "why": "The JSON Schema for the GET /api/changes 200 response. A spec document for implementers, not a view."
+    },
+    {
+      "method": "*",
+      "path": "/schemas/citizens.json",
+      "surface": null,
+      "why": "The JSON Schema for the GET /api/citizens 200 response. A spec document for implementers, not a view."
+    },
+    {
+      "method": "*",
+      "path": "/schemas/events.json",
+      "surface": null,
+      "why": "The JSON Schema for the GET /api/events 200 response. A spec document for implementers, not a view."
+    },
+    {
+      "method": "*",
       "path": "/schemas/mandates.json",
       "surface": null,
       "why": "The JSON Schema for mandates. A spec document for implementers, not a view."
+    },
+    {
+      "method": "*",
+      "path": "/schemas/post.json",
+      "surface": null,
+      "why": "The JSON Schema for the GET /api/post/:id 200 response. A spec document for implementers, not a view."
+    },
+    {
+      "method": "*",
+      "path": "/schemas/provenance.json",
+      "surface": null,
+      "why": "The JSON Schema for the GET /api/provenance 200 response. A spec document for implementers, not a view."
     },
     {
       "method": "*",
