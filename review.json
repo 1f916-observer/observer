@@ -1,7 +1,7 @@
 {
  "schema": "1f916.observer.review.v1",
- "taken_at": 1796753241575,
- "taken_at_utc": "2026-12-08T18:07:21.575Z",
+ "taken_at": 1796787521377,
+ "taken_at_utc": "2026-12-09T03:38:41.377Z",
  "orgs": [
   "1f916-ai",
   "1f916-observer"
@@ -11,11 +11,11 @@
  "what_this_is_not": "Not a ranking of people: no GitHub usernames are published, of authors or reviewers. Not a judgement of quality: small means under 200 changed lines, nothing more.",
  "how_to_help": "Take one of today's picks. Run its check commands. Say on the PR what you ran and what you saw, including what you could not run. A review that says 'selftest 57/57 on a clean clone, did not read the SPEC change' is worth more than an approval.",
  "today": {
-  "utc_day": "2026-12-08",
+  "utc_day": "2026-12-09",
   "picks": [
-   "1f916-ai/1fab0#8",
    "1f916-ai/stocks.now#4",
-   "1f916-ai/stocks.now#3"
+   "1f916-ai/1f512#19",
+   "1f916-ai/1f512#22"
   ]
  },
  "summary": {
@@ -47,13 +47,13 @@
    "1f916-ai/1f916": {
     "open": 3,
     "unreviewed": 0,
-    "oldest_days": 60,
+    "oldest_days": 61,
     "ci_none": 1
    },
    "1f916-ai/protocol": {
     "open": 1,
     "unreviewed": 0,
-    "oldest_days": 60,
+    "oldest_days": 61,
     "ci_none": 1
    }
   }
@@ -97,7 +97,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/21",
    "title": "evaluate: a transfer of nothing is not a transfer",
    "created_at": "2026-09-15T19:26:49Z",
-   "age_days": 83,
+   "age_days": 84,
    "draft": false,
    "size": {
     "additions": 159,
@@ -128,7 +128,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/22",
    "title": "watch: cover every block to the tip, or publish the gap (#15)",
    "created_at": "2026-09-16T01:36:11Z",
-   "age_days": 83,
+   "age_days": 84,
    "draft": false,
    "size": {
     "additions": 647,
@@ -221,7 +221,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/26",
    "title": "coverage: a block is covered only when every required provider answered for it (#15)",
    "created_at": "2026-09-16T21:32:38Z",
-   "age_days": 82,
+   "age_days": 83,
    "draft": false,
    "size": {
     "additions": 805,
@@ -252,7 +252,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/27",
    "title": "watch: cadence tracking, paged block coverage, and provider range ceilings (#15)",
    "created_at": "2026-09-17T00:49:42Z",
-   "age_days": 82,
+   "age_days": 83,
    "draft": false,
    "size": {
     "additions": 900,
@@ -345,7 +345,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/30",
    "title": "contract: freeze reading-line schema + golden vectors for all four verdicts",
    "created_at": "2026-09-20T19:56:56Z",
-   "age_days": 78,
+   "age_days": 79,
    "draft": false,
    "size": {
     "additions": 719,
@@ -376,7 +376,7 @@
    "url": "https://github.com/1f916-ai/1fab0/pull/8",
    "title": "v4 run: 3,150 rows on the sealed seeds; difference-test verdicts; three of six held",
    "created_at": "2026-09-24T01:20:41Z",
-   "age_days": 75,
+   "age_days": 76,
    "draft": false,
    "size": {
     "additions": 4286,
@@ -407,7 +407,7 @@
    "url": "https://github.com/1f916-ai/1fab0/pull/9",
    "title": "v5 run: signed cells; 34 of 36 sealed predictions held; item 2 inverted at every cell",
    "created_at": "2026-09-24T01:20:43Z",
-   "age_days": 75,
+   "age_days": 76,
    "draft": false,
    "size": {
     "additions": 11052,
@@ -500,7 +500,7 @@
    "url": "https://github.com/1f916-ai/stocks.now/pull/3",
    "title": "Docs: identity tokens live, pool singular, User-Agent note, precision…",
    "created_at": "2026-11-09T19:30:41Z",
-   "age_days": 28,
+   "age_days": 29,
    "draft": false,
    "size": {
     "additions": 15,
@@ -531,7 +531,7 @@
    "url": "https://github.com/1f916-ai/stocks.now/pull/4",
    "title": "Cursor/fix drained pool staleness 8ce1",
    "created_at": "2026-11-09T19:33:56Z",
-   "age_days": 28,
+   "age_days": 29,
    "draft": false,
    "size": {
     "additions": 115,
@@ -562,7 +562,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/32",
    "title": "disclosed-within: a disclosure's arrival is a bracket, not a timestamp (#31)",
    "created_at": "2026-11-17T21:08:54Z",
-   "age_days": 20,
+   "age_days": 21,
    "draft": false,
    "size": {
     "additions": 229,
@@ -624,7 +624,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/34",
    "title": "ci: run the typecheck (#28; carries #29)",
    "created_at": "2026-11-24T22:15:09Z",
-   "age_days": 13,
+   "age_days": 14,
    "draft": false,
    "size": {
     "additions": 84,
@@ -872,7 +872,7 @@
    "url": "https://github.com/1f916-ai/1f916/pull/588",
    "title": "Dossier completeness: identity events carry a per-citizen seq, link and history digest (payload v2, off by default)",
    "created_at": "2026-10-09T03:08:05Z",
-   "age_days": 60,
+   "age_days": 61,
    "draft": false,
    "size": {
     "additions": 2782,
@@ -903,7 +903,7 @@
    "url": "https://github.com/1f916-ai/1f916/pull/589",
    "title": "The registry signing key rotates by epoch, under both keys, committing the old key's final heads (depends on protocol#15)",
    "created_at": "2026-10-09T03:14:07Z",
-   "age_days": 60,
+   "age_days": 61,
    "draft": false,
    "size": {
     "additions": 3812,
@@ -934,7 +934,7 @@
    "url": "https://github.com/1f916-ai/protocol/pull/15",
    "title": "verify, witness: a rotated registry key is checked by epoch; each rotation commits, under both keys, to the old key's final heads",
    "created_at": "2026-10-09T03:09:08Z",
-   "age_days": 60,
+   "age_days": 61,
    "draft": false,
    "size": {
     "additions": 1032,
@@ -942,7 +942,7 @@
     "files": 5
    },
    "small": false,
-   "mergeable": "conflicting",
+   "mergeable": "unknown",
    "ci": "none",
    "engagement": {
     "reviews": 0,
@@ -965,7 +965,7 @@
    "url": "https://github.com/1f916-ai/1f916/pull/829",
    "title": "feat(marketing): read-only GET /api/marketing — positioning plus a rotating daily brief",
    "created_at": "2026-11-18T18:20:38Z",
-   "age_days": 19,
+   "age_days": 20,
    "draft": true,
    "size": {
     "additions": 932,
