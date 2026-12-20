@@ -3522,7 +3522,7 @@ function renderTreasuryUsd(host, d, shortAt = null) {
     el("div", {},
       el("div", { class: "tusd-total", text: usd2(total) }),
       el("div", { class: "row-meta" }, "Operating ", mono(usd2(d.operating)), " · ",
-        el("span", { class: "tusd-venture" }, "Venture investments ", mono(usd2(d.venture)))),
+        el("span", { class: "tusd-venture" }, "Venture investments ", mono(d.rows.some((r) => r.kind === "venture") && d.rows.every((r) => r.kind !== "venture" || r.unknown) ? "UNKNOWN" : usd2(d.venture)))),
       el("div", { class: "row-meta" },
         delta == null ? (d.complete ? "No earlier read in this browser yet." : "No change shown for a short read.") :
           el("span", {}, `Change since last read (${new Date(prev.t).toLocaleTimeString()}): `, mono(`${delta >= 0 ? "+" : "−"}${usd2(Math.abs(delta))}`)),
@@ -3536,7 +3536,7 @@ function renderTreasuryUsd(host, d, shortAt = null) {
     el("tbody", {}, ...rows.map((r) => el("tr", { class: r.kind === "venture" ? "tusd-row-venture" : "" },
       el("td", {}, r.color ? svg("svg", { width: 10, height: 10 }, svg("rect", { width: 10, height: 10, fill: r.color })) : "", " ", r.asset,
         r.kind === "venture" ? el("span", { class: "tag-cited", text: ` venture · ${r.project}` }) : null),
-      el("td", {}, mono(amt(r.unknown && r.raw == null ? null : r.raw, r.decimals))),
+      el("td", {}, mono(amt(r.unknown ? null : r.raw, r.decimals))),
       el("td", {}, mono(usdPx(r.priceUsd))),
       el("td", {}, mono(r.unknown ? "UNKNOWN" : usd2(r.usd))),
       el("td", {}, mono(total && !r.unknown ? `${((r.usd / total) * 100).toFixed(1)}%` : "—")),
