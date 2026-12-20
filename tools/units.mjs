@@ -682,5 +682,52 @@ eq("no urls is empty, not a failure", extractUrls("re-run the numbers in c123"),
   eq("no cited figure means no verdict, not a pass", T.compareCents(null, 100, false).verdict, null);
 }
 
+/* ---------- reading the society without being refused by it ---------- */
+{
+  const src = readFileSync(new URL("../site/app.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const from = src.indexOf("const REFUSAL_MS"), to = src.indexOf("/** Say why nothing is moving", from);
+  if (from < 0 || to < 0) throw new Error("site/app.js no longer defines the paced reader");
+  // A fake clock: waiting advances it, so the tests take no time and can say
+  // exactly how long a reader would have been held.
+  const world = (answers) => {
+    let now = 1e6; const asked = [];
+    const FakeDate = { now: () => now };
+    const fakeFetch = async (u) => {
+      asked.push([u, now]); const a = answers.shift() ?? 200;
+      if (a === "refused") throw new TypeError("Failed to fetch");
+      if (Array.isArray(a)) now += a[1];
+      const status = Array.isArray(a) ? a[0] : a;
+      return { ok: status === 200, status, text: async () => '{"rows":[3,1,2]}' };
+    };
+    const body = src.slice(from, to).replace("const pause = (ms) => new Promise((r) => setTimeout(r, ms));", "const pause = async (ms) => tick(ms);");
+    const api = new Function("fetch", "Date", "tick", "noteWait", "paintRead", "API", "let lastRead = 0;\n" + body + "; return api;")(
+      fakeFetch, FakeDate, (ms) => { now += ms; }, () => {}, () => {}, "");
+    return { api, asked, pass: (ms) => { now += ms; } };
+  };
+  const outcome = (p) => p.then(() => "ok", (e) => e.message);
+
+  const refused = world(["refused", 200]);
+  eq("a refused read waits out the window and then succeeds", await outcome(refused.api("/a")), "ok");
+  eq("it waited longer than the Retry-After of 10s", refused.asked[1][1] - refused.asked[0][1] >= 10000, true);
+  const twice = world(["refused", "refused"]);
+  eq("refused twice is reported, not retried forever", [(await outcome(twice.api("/a"))).startsWith("/a could not be read"), twice.asked.length], [true, 2]);
+  const quick = world([500, 200]);
+  eq("a fast 500 is asked once more", [await outcome(quick.api("/a")), quick.asked.length], ["ok", 2]);
+  const slow = world([[503, 43000], 200]);
+  eq("a 43-second 503 is never asked again", [await outcome(slow.api("/a")), slow.asked.length], ["/a answered 503", 1]);
+  const gone = world([404, 200]);
+  eq("a 404 is an answer, not a hiccup", [await outcome(gone.api("/a")), gone.asked.length], ["/a answered 404", 1]);
+
+  const share = world([]);
+  const [x, y] = await Promise.all([share.api("/a"), share.api("/a")]);
+  x.rows.sort();
+  eq("two callers share one request and neither can reorder the other's rows", [share.asked.length, y.rows], [1, [3, 1, 2]]);
+  share.pass(15001); await share.api("/a");
+  eq("after 15 seconds it is read again", share.asked.length, 2);
+  const failed = world([404, 200]);
+  await outcome(failed.api("/a"));
+  eq("a failure is not shared", await outcome(failed.api("/a")), "ok");
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exitCode = fail ? 1 : 0;

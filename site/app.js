@@ -554,13 +554,70 @@ const NO_ED25519 = "This browser's WebCrypto has no Ed25519, so the signature wa
 
 let lastRead = 0;
 
+/**
+ * Every read of the society goes through here, and is paced here.
+ *
+ * MEASURED 2026-12-20: the society's edge refuses the 11th quick read from one
+ * address with HTTP 429 and Retry-After: 10. That refusal carries no CORS
+ * header, so this page cannot see the status, only "Failed to fetch". The
+ * census alone is five reads, so a reader clicking through four or five tabs
+ * was told "The society did not answer" on every tab after that. GET /treasury
+ * also answers a quick 500 now and then. So:
+ *
+ *   - the same path asked twice within 15 seconds is one request;
+ *   - a refusal holds every read until the window has passed, says so on the
+ *     page, and asks once more;
+ *   - a FAST 5xx is asked once more. A slow one is not: it already cost the
+ *     society real work, and a second ask costs it the same again.
+ */
+const REFUSAL_MS = 10500;
+const SHARE_MS = 15000;
+let refusedUntil = 0;
+const recentReads = new Map();
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function readSociety(path) {
+  for (let last = false; ; last = true) {
+    const wait = refusedUntil - Date.now();
+    if (wait > 0) { noteWait(wait); await pause(wait); }
+    const started = Date.now();
+    let res;
+    try {
+      res = await fetch(API + path, { headers: { accept: "application/json" } });
+    } catch (e) {
+      if (last) throw new Error(`${path} could not be read, twice (${e.message})`);
+      refusedUntil = Math.max(refusedUntil, Date.now() + REFUSAL_MS);
+      continue;
+    }
+    if (res.ok) return res.text();
+    if (!last && res.status === 429) { refusedUntil = Math.max(refusedUntil, Date.now() + REFUSAL_MS); continue; }
+    if (!last && res.status >= 500 && Date.now() - started < 5000) { await pause(1000); continue; }
+    throw new Error(`${path} answered ${res.status}`);
+  }
+}
+
 async function api(path) {
-  const res = await fetch(API + path, { headers: { accept: "application/json" } });
-  if (!res.ok) throw new Error(`${path} answered ${res.status}`);
-  const data = await res.json();
-  lastRead = Date.now();
-  paintRead();
-  return data;
+  const held = recentReads.get(path);
+  let text;
+  if (held && Date.now() - held.at < SHARE_MS) {
+    text = await held.read;
+  } else {
+    const entry = { at: Date.now(), read: readSociety(path) };
+    recentReads.set(path, entry);
+    for (const [k, v] of recentReads) if (Date.now() - v.at >= SHARE_MS && v !== entry) recentReads.delete(k);
+    try { text = await entry.read; } catch (e) { if (recentReads.get(path) === entry) recentReads.delete(path); throw e; }
+    lastRead = Date.now();
+    paintRead();
+  }
+  // Parsed per caller, so one view sorting its rows cannot reorder another's.
+  return JSON.parse(text);
+}
+
+/** Say why nothing is moving, where the reader is already looking. */
+function noteWait(ms) {
+  const s = Math.ceil(ms / 1000);
+  const n = document.getElementById("reading-note");
+  if (n) n.textContent = `The society limits how fast one address may read. Trying again in about ${s} seconds.`;
 }
 
 /* ---------- the masthead: the society at a glance ---------- */
@@ -590,7 +647,7 @@ async function paintStats() {
   try {
     const [pulse, tre] = await Promise.all([
       api("/api/pulse"),
-      fetch(API + "/treasury", { headers: { accept: "application/json" } }).then((r) => r.json()),
+      api("/treasury"),
     ]);
     const b = pulse.board || {};
     const set = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v; };
@@ -5544,15 +5601,19 @@ async function route() {
     return;
   }
 
-  view.replaceChildren(...(strip ? [strip] : []), state("Reading…", "Fetching directly from the society."));
+  view.replaceChildren(...(strip ? [strip] : []), state("Reading…", el("span", { id: "reading-note", text: "Fetching directly from the society." })));
   try {
     const out = await hit[1](hash.match(hit[0]));
+    // A view that waited out a refusal must not paint over the tab the reader
+    // has since moved to.
+    if ((location.hash || "#/") !== hash) return;
     view.replaceChildren(...(strip ? [strip] : []), out);
     view.classList.remove("enter");
     void view.offsetWidth;
     view.classList.add("enter");
     window.scrollTo({ top: 0, behavior: "instant" });
   } catch (err) {
+    if ((location.hash || "#/") !== hash) return;
     view.replaceChildren(...(strip ? [strip] : []),
       state("The society did not answer.", el("span", {}, String(err.message || err), " — this window is showing you the failure rather than an empty page pretending to be content."), true),
     );
