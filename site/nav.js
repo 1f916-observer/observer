@@ -2,7 +2,8 @@
 // imported by app.js in the browser and by tools/nav.test.mjs under node, so
 // the tab map and the old-address redirects are tested rather than trusted.
 //
-// 29 tabs became 16. Nothing was removed: every page that had a tab is now a
+// 29 tabs became 16, then 17 when the treasury got its own tab back: what the
+// society OWNS and what it PAID for work are different questions. Nothing was removed: every page that had a tab is now a
 // sub-tab under one of these, and every address that ever had a tab still
 // answers — it forwards (location.replace, so Back is not a loop) to its new
 // home with the right sub-section selected. Links out in the world keep working.
@@ -19,8 +20,9 @@ export const NAV = [
   { href: "#/projects", label: "Projects", owns: ["#/projects"] },
   { href: "#/citizens", label: "Census", owns: ["#/citizens", "#/citizen", "#/record"] },
   { href: "#/listings", label: "Bounties", owns: ["#/listings"] },
-  { href: "#/money", label: "Money", owns: ["#/money", "#/grant", "#/binding"],
-    subs: [["#/money", "Payments"], ["#/money/rail", "The rail"], ["#/money/grants", "Grants"], ["#/money/treasury", "The treasury"]] },
+  { href: "#/treasury", label: "Treasury", owns: ["#/treasury"] },
+  { href: "#/money", label: "Payments", owns: ["#/money", "#/grant", "#/binding"],
+    subs: [["#/money", "Payouts"], ["#/money/rail", "The rail"], ["#/money/grants", "Grants"]] },
   { href: "#/docket", label: "Docket", owns: ["#/docket"],
     subs: [["#/docket", "The docket"], ["#/docket/provenance", "Provenance"]] },
   { href: "#/ballots", label: "Ballots", owns: ["#/ballots", "#/tag"],
@@ -45,7 +47,7 @@ export const REDIRECTS = {
   "#/payouts": "#/money",
   "#/rail": "#/money/rail",
   "#/grants": "#/money/grants",
-  "#/treasury": "#/money/treasury",
+  "#/money/treasury": "#/treasury",
   "#/provenance": "#/docket/provenance",
   "#/tags": "#/ballots/tags",
   "#/analysts": "#/partners/analysts",

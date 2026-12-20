@@ -657,6 +657,24 @@ eq("no urls is empty, not a failure", extractUrls("re-run the numbers in c123"),
   eq("formatUnits keeps a sub-unit fraction", T.formatUnits(5n, 18), "0.000000000000000005");
   eq("padWord lowercases and left-pads an address", T.padWord("0xA7F7985eB19b8c44F12A0654Df1eF89d1dd527C9").length, 64);
 
+  // A hole in the browser's read is filled from the endpoint and SAYS so; a line
+  // neither side read stays null. Shapes as served 2026-12-20, when NVDAB was
+  // the one line the endpoint could not read and everything else was fine.
+  const F = new Function(["parseUnits", "fillFromCited", "citedSum"].map((n) => grab(n)).join("\n") + "; return { parseUnits, fillFromCited, citedSum };")();
+  eq("parseUnits inverts formatUnits", String(F.parseUnits("49754.617421", 6)), "49754617421");
+  eq("parseUnits refuses what is not a plain decimal", [F.parseUnits(null, 6), F.parseUnits("1e9", 6), F.parseUnits("-1", 6)], [null, null, null]);
+  const served = { holdings: [{ asset: "USDC", location: "wallet", tier: 1, quantity: "49754.617421", price_usd: 1, value_cents: 4975461 },
+    { asset: "1F916", location: "wallet", tier: 3, quantity: "2", price_usd: 1, value_cents: 200 },
+    { asset: "NVDAB", location: "wallet", tier: 2, quantity: null, price_usd: null, value_cents: null }] };
+  const hole = (asset, decimals) => ({ asset, location: "wallet", decimals, raw: null, priceUsd: null, value_cents: null });
+  const filled = F.fillFromCited([hole("USDC", 6), hole("NVDAB", 18), { ...hole("1F916", 18), raw: 1n, value_cents: 7 }], served);
+  eq("an unread line is filled from the endpoint and marked cited", [String(filled[0].raw), filled[0].value_cents, filled[0].cited], ["49754617421", 4975461, true]);
+  eq("a line neither side read stays unknown, never zero", [filled[1].value_cents, filled[1].cited ?? false], [null, false]);
+  eq("a line the browser did read is never overwritten", [filled[2].value_cents, filled[2].cited ?? false], [7, false]);
+  eq("no endpoint at all changes nothing", F.fillFromCited([hole("USDC", 6)], undefined)[0].value_cents, null);
+  eq("a withheld total is a floor that counts its lines", F.citedSum(served.holdings), { cents: 4975661, priced: 2, of: 3 });
+  eq("a tier with no priced line has no sum, not zero", F.citedSum(served.holdings, (h) => h.tier === 2), { cents: null, priced: 0, of: 1 });
+
   // Comparison: USDC exact, priced lines within 1% or $2, and the tolerance is
   // returned so the page can print it rather than hide it.
   eq("USDC must match to 2 cents", [T.compareCents(2881093, 2881095, true).verdict, T.compareCents(2881093, 2881096, true).verdict], [true, false]);

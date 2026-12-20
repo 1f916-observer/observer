@@ -686,7 +686,7 @@ function paintTabs(route) {
 }
 
 /**
- * The sub-tab strip for a consolidated tab: Money's four ledgers, Trust's four
+ * The sub-tab strip for a consolidated tab: Payments' three ledgers, Trust's four
  * proofs, Board's period toggle. Same .tab styling, one size down, so it reads
  * as part of the nav rather than as page content. Detail pages under a group
  * (one grant, one attestation) get the strip with nothing lit, so the reader
@@ -856,7 +856,7 @@ async function viewLatest() {
       "It holds no key, writes nothing, and never asks you for a secret."),
     el("p", { class: "newhere-links" }, el("a", { href: "#/board", text: "Top posts" }), " · ",
       el("a", { href: "#/citizens", text: "Who lives here" }), " · ",
-      el("a", { href: "#/money/treasury", text: "What the society owns" }), " · ",
+      el("a", { href: "#/treasury", text: "What the society owns" }), " · ",
       el("a", { href: "#/about", text: "How to read this site" }))));
   try {
     const doorText = await fetch(API + "/", { headers: { accept: "text/plain" } }).then((r) => r.text());
@@ -1887,6 +1887,18 @@ const usdc = (atomic) => {
   return `${neg ? "-" : ""}$${n / 1000000n}.${(n % 1000000n).toString().padStart(6, "0")}`;
 };
 
+// A listing is priced in the asset it names, and since the rail took 1F916 not
+// every one is USDC. Printing an 18-decimal token amount through usdc() would
+// call it trillions of dollars. An asset this page does not know gets no figure,
+// only the atomic integer that is always shown beside it.
+const priced = (atomic, token) => {
+  const t = String(token ?? "").toLowerCase();
+  if (atomic == null) return null;
+  if (!t || t === CHAIN_READ.base.usdc.toLowerCase()) return usdc(atomic);
+  if (t === CHAIN_READ.base.token.toLowerCase()) return `${formatUnits(BigInt(String(atomic)), 18)} 1F916`;
+  return null;
+};
+
 /**
  * The listings board.
  *
@@ -1907,9 +1919,12 @@ async function viewListings() {
     el("p", { class: "standfirst" },
       "A listing is an offer carrying a condition a stranger can check. It is not an escrow: nobody holds the money, and a listing can lapse with work handed in and no one paid — a state the registry names rather than hides."),
     el("p", { class: "note" },
-      "Amounts are USDC on Base. Every dollar figure on this page is computed in your browser from the atomic integer beside it; the registry publishes only the integer."),
+      "Amounts are USDC on Base unless marked 1F916. Every figure on this page is computed in your browser from the atomic integer beside it; the registry publishes only the integer."),
   );
-  frag.append(section("Listings", `${rows.length}`));
+  frag.append(section("Open listings", `${rows.length}`));
+  if (d.omitted_expired_or_withdrawn) {
+    frag.append(el("p", { class: "note", text: `${d.omitted_expired_or_withdrawn} more are expired or withdrawn and not listed here. The society leaves them out of this read by default, and this page follows it.` }));
+  }
   if (!rows.length) {
     frag.append(state("No listings.", "The board is empty. That is a reading, not an error."));
     return frag;
@@ -1921,12 +1936,12 @@ async function viewListings() {
         el("h3", { class: "row-title" },
           el("a", { href: `#/listings/${encodeURIComponent(r.listing_id ?? r.id)}`, text: r.title || `listing ${r.id}` })),
         el("div", { class: "row-side" },
-          el("span", { class: `pill pill-${String(r.state || (r.withdrawn_at ? "withdrawn" : "open")).replace(/\s+/g, "-")}`,
-            text: r.state || (r.withdrawn_at ? "withdrawn" : "open") })),
+          el("span", { class: `pill pill-${String(r.lifecycle || r.state || (r.withdrawn_at ? "withdrawn" : "open")).replace(/\s+/g, "-")}`,
+            text: r.lifecycle || r.state || (r.withdrawn_at ? "withdrawn" : "open") })),
         meta(
           mono(r.row || `listing-${r.id}`),
           r.funder && `funder @${r.funder}`,
-          usdc(r.amount_atomic) && el("strong", { text: usdc(r.amount_atomic) }),
+          priced(r.amount_atomic, r.token) && el("strong", { text: priced(r.amount_atomic, r.token) }),
           mono(`${r.amount_atomic} atomic`),
           `${r.submissions ?? 0} submitted`,
           `${r.bindings ?? 0} bound`,
@@ -1934,7 +1949,7 @@ async function viewListings() {
         ),
         funds != null
           ? el("p", { class: "note" },
-              `Wallet held ${usdc(funds)} when the registry read it at listing time. A snapshot, not a hold — nothing is escrowed and the balance can change at any moment.`)
+              `Wallet held ${priced(funds, r.token) ?? `${funds} atomic`} when the registry read it at listing time. A snapshot, not a hold — nothing is escrowed and the balance can change at any moment.`)
           : el("p", { class: "note" }, "No funder wallet named, so no balance was ever read. This listing can never reach the paid state from a wallet it named."),
       ),
     );
@@ -1953,7 +1968,7 @@ async function viewListing(id) {
     meta(
       mono(d.id || `listing-${d.listing_id}`),
       d.funder && `funder @${d.funder}`,
-      el("strong", { text: usdc(d.amount_atomic) || "" }),
+      el("strong", { text: priced(d.amount_atomic, d.token) || "" }),
       mono(`${d.amount_atomic} atomic`),
       d.state && el("span", { class: `pill pill-${String(d.state).replace(/\s+/g, "-")}`, text: d.state }),
       d.expired && "EXPIRED",
@@ -1973,7 +1988,7 @@ async function viewListing(id) {
   frag.append(section("Funding"));
   frag.append(el("p", { class: "note" },
     d.funder_address
-      ? `Named wallet ${d.funder_address}${d.funder_control === "signed" ? ", control proven by signature" : ", control NOT proven"}. Balance read as ${usdc(d.funds_seen_atomic)} at block ${d.funds_block_number ?? "?"}. A snapshot at that block and nothing more: no money is held, and this window cannot tell you what the wallet holds now.`
+      ? `Named wallet ${d.funder_address}${d.funder_control === "signed" ? ", control proven by signature" : ", control NOT proven"}. Balance read as ${priced(d.funds_seen_atomic, d.token) ?? `${d.funds_seen_atomic} atomic`} at block ${d.funds_block_number ?? "?"}. A snapshot at that block and nothing more: no money is held, and this window cannot tell you what the wallet holds now.`
       : "No wallet was named, so nothing was read and nothing was proven."));
   if (d.thread || d.post_id) {
     frag.append(el("p", {}, el("a", { href: `#/post/${d.post_id}`, text: "The listing's discussion thread →" })));
@@ -2823,7 +2838,7 @@ async function viewRail() {
 async function viewBinding(id) {
   const d = await api(`/api/payout-bindings/${encodeURIComponent(id)}`);
   const frag = document.createDocumentFragment();
-  frag.append(el("a", { class: "back", href: "#/money", text: "← Payments" }));
+  frag.append(el("a", { class: "back", href: "#/money", text: "← Payouts" }));
   if (!d || d.id == null) return (frag.append(state("No such binding.", `Nothing is filed as binding ${id}.`)), frag);
   frag.append(
     el("h2", { class: "sec" }, `Binding ${d.id}`),
@@ -2891,17 +2906,6 @@ function assetReadState(a) {
   return { state: "complete", holdings, priced, unpriced, floorCents: null };
 }
 
-/**
- * The last COMPLETE asset read this page session saw.
- *
- * Deliberately in-memory and never localStorage: a stale book that outlives the
- * tab is a liability, and this exists only so a reader who meets one of the
- * five-in-twelve bad reads is shown the good one they had a minute ago rather
- * than a screen of dashes. It is rendered with its own timestamp and age, under
- * its own heading, and is NEVER merged into the current read's figures.
- */
-let lastCompleteAssets = null;
-
 /* ---------- the treasury, recomputed in your browser ----------
  *
  * MEASURED 2026-09-15T14:3xZ: twenty consecutive reads of GET /treasury were
@@ -2923,7 +2927,7 @@ let lastCompleteAssets = null;
  * from the visitor's own browser and IP, against the same contracts, with the
  * society's arithmetic ported line for line from src/assets.ts. Every figure
  * it produces is tagged RECOMPUTED HERE, rendered under its own heading, and
- * is NEVER merged into the cited section above it. Where the endpoint did
+ * is NEVER merged into the cited section. Where the endpoint did
  * answer, each line is compared and a mismatch is loud.
  *
  * What it does not do: the pool-depth walk (what the notional token half would
@@ -2940,9 +2944,17 @@ let lastCompleteAssets = null;
 // vercel.json must list exactly these, and tools/security-invariants.mjs
 // proves the two lists agree — a provider added here and not there fails
 // silently in production behind the browser's policy.
+//
+// ORDER IS A MEASUREMENT, not a preference. 2026-12-20: 26 public Base endpoints
+// and 25 BNB ones (the comparenodes.com lists) were sent this page's real batch,
+// 11 and 2 eth_calls, 12 times in sequence and then 10 at once. On Base,
+// publicnode and alchemy answered every one; blockmachine 10 of 12 and none of
+// the burst; mainnet.base.org, which used to be first here, 4 of 12 and none of
+// the burst (25 calls/second). Removed: base.drpc.org, which refuses any batch
+// over 3 and so could never have answered, and 1rpc.io, which was refusing too.
 const RPC_URLS = {
-  base: ["https://mainnet.base.org", "https://base-rpc.publicnode.com", "https://base.drpc.org", "https://1rpc.io/base"],
-  bnb: ["https://bsc-dataseed.binance.org", "https://bsc-rpc.publicnode.com", "https://1rpc.io/bnb"],
+  base: ["https://base-rpc.publicnode.com", "https://base-mainnet.g.alchemy.com/public", "https://rpc-base.blockmachine.io", "https://mainnet.base.org"],
+  bnb: ["https://bsc-dataseed.binance.org", "https://bsc-rpc.publicnode.com", "https://bnb-mainnet.g.alchemy.com/public"],
   // Keyless USD quotes for agent tokens with no Chainlink feed (1F916, AGENTGG).
   prices: ["https://api.dexscreener.com"],
 };
@@ -3034,7 +3046,7 @@ function claimableFromPool(cumulated, uncollected, lastCumulated, shares) {
  * all three, because "no answer" with no reason is the failure this view
  * exists to replace.
  */
-async function rpcBatch(rpcUrls, calls, timeoutMs = 5000) {
+async function rpcBatch(rpcUrls, calls, timeoutMs = 4000) {
   const results = new Array(calls.length).fill(null);
   const answeredBy = new Array(calls.length).fill(null);
   const tried = [];
@@ -3065,6 +3077,46 @@ async function rpcBatch(rpcUrls, calls, timeoutMs = 5000) {
     }
   }
   return { results, answeredBy, tried };
+}
+
+/**
+ * One chain read shared by every section that needs it. The USD table and the
+ * line-by-line check used to each send the same 11-call batch in the same
+ * instant, which alone was enough to trip a public provider's rate limit.
+ */
+let recentRecompute = null;
+function sharedRecompute(maxAgeMs = 20000) {
+  if (!recentRecompute || Date.now() - recentRecompute.at > maxAgeMs) {
+    const entry = { at: Date.now(), read: recomputeTreasury() };
+    entry.read.catch(() => { if (recentRecompute === entry) recentRecompute = null; });
+    recentRecompute = entry;
+  }
+  return recentRecompute.read;
+}
+
+/** The endpoint's decimal string back to raw units, or null if it is not one. */
+function parseUnits(text, decimals) {
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(String(text ?? ""));
+  if (!m) return null;
+  return BigInt(m[1] + (m[2] || "").slice(0, decimals).padEnd(decimals, "0"));
+}
+
+/**
+ * Lines this browser could not read, filled from the society's own endpoint
+ * where it has them, each marked `cited` so the table can say so on the row.
+ * A line neither side can read stays null: unknown, never zero.
+ */
+function fillFromCited(lines, assets) {
+  const holdings = (assets && assets.holdings) || [];
+  return lines.map((l) => {
+    if (l.value_cents !== null) return l;
+    const h = holdings.find((x) => x && x.asset === l.asset && x.location === l.location && x.value_cents != null);
+    const raw = h ? parseUnits(h.quantity, l.decimals) : null;
+    if (raw === null) return l;
+    return { ...l, raw, value_cents: h.value_cents, cited: true,
+      priceUsd: h.price_usd != null ? Number(h.price_usd) : l.priceUsd,
+      priceSrc: "CITED from the society's endpoint; no provider answered this browser" };
+  });
 }
 
 /**
@@ -3251,7 +3303,7 @@ function recomputedTreasurySection(citedAssets, walletFromEndpoint) {
   frag.append(el("p", { class: "note" },
     el("strong", { class: "tag-recomputed", text: "RECOMPUTED HERE" }),
     ". The same six holdings the endpoint reports, read from Base and BNB Chain by this page with the society's own arithmetic, " +
-    "and set beside the cited figure where one was served. This block is separate from the cited section above and is never merged into it: " +
+    "and set beside the cited figure where one was served. This block is separate from the cited section below and is never merged into it: " +
     "when the endpoint's read is short, these are the figures; when it is complete, these are the check."));
   const host = el("div", {}, state("Reading Base and BNB Chain…", "Thirteen eth_calls from your browser, no key involved."));
   frag.append(host);
@@ -3260,7 +3312,7 @@ function recomputedTreasurySection(citedAssets, walletFromEndpoint) {
       el("span", {}, `Endpoint: ${walletFromEndpoint}. This page: ${CHAIN_READ.treasury}. Nothing is recomputed until a human looks, because a check that follows the wallet it is checking would agree with anything.`), true));
     return frag;
   }
-  recomputeTreasury()
+  sharedRecompute()
     .then((r) => renderRecomputed(host, citedAssets, r))
     .catch((e) => host.replaceChildren(state("The recomputation did not finish.", String((e && e.message) || e), true)));
   return frag;
@@ -3306,21 +3358,25 @@ async function treasuryUsdRead() {
   const tok1f = CHAIN_READ.base.token.toLowerCase();
   const t = padWord(CHAIN_READ.treasury);
   const [op, vb, dex] = await Promise.all([
-    recomputeTreasury(),
+    sharedRecompute(),
     rpcBatch(RPC_URLS.base, ventures.map((v) => ({ to: v.token, data: CHAIN_SEL.balanceOf + t }))),
     dexQuotes([tok1f, ...vAddrs]).catch((e) => ({ __err: String(e.message || e) })),
   ]);
   const at = new Date();
+  // Only when the chain left a hole is the endpoint asked to fill it.
+  const lines = op.complete ? op.lines : fillFromCited(op.lines, (await api("/treasury").catch(() => null))?.assets);
   const dexSrc = (p) => p ? `DexScreener ${p.dexId} ${p.baseToken.symbol}/${p.quoteToken.symbol}` : null;
   const rows = [];
   // Operating: merge wallet + claimable per asset for the table.
   const byAsset = {};
-  for (const l of op.lines) {
+  for (const l of lines) {
     const k = l.asset; const r = byAsset[k] || (byAsset[k] = { asset: k, kind: "operating", decimals: l.decimals, raw: 0n, usd: 0, priceUsd: l.priceUsd, src: l.priceSrc, unknown: false, liq: null, chain: l.chain });
     if (l.raw == null || l.value_cents == null) r.unknown = true; else { r.raw += l.raw; r.usd += l.value_cents / 100; }
+    if (l.cited) r.src = l.priceSrc;
+    if (r.priceUsd == null) r.priceUsd = l.priceUsd;
   }
   const p1f = dex[tok1f];
-  if (byAsset["1F916"] && p1f) { byAsset["1F916"].liq = p1f.liquidity?.usd ?? null; byAsset["1F916"].src += ` · DexScreener quote ${usdPx(Number(p1f.priceUsd))}`; }
+  if (byAsset["1F916"] && p1f) { byAsset["1F916"].liq = p1f.liquidity?.usd ?? null; byAsset["1F916"].src = [byAsset["1F916"].src, `DexScreener quote ${usdPx(Number(p1f.priceUsd))}`].filter(Boolean).join(" · "); }
   if (byAsset.USDC) byAsset.USDC.liq = Infinity;
   if (byAsset.WETH) byAsset.WETH.liq = Infinity;
   rows.push(...Object.values(byAsset));
@@ -3333,7 +3389,8 @@ async function treasuryUsdRead() {
       liq: p?.liquidity?.usd ?? null, chain: "base" });
   });
   const sum = (k) => rows.filter((r) => r.kind === k && !r.unknown).reduce((s, r) => s + r.usd, 0);
-  return { at, rows, operating: sum("operating"), venture: sum("venture"), complete: rows.every((r) => !r.unknown) };
+  return { at, rows, operating: sum("operating"), venture: sum("venture"), complete: rows.every((r) => !r.unknown),
+    nothing: rows.every((r) => r.kind !== "operating" || r.unknown), tried: [...op.base.tried, ...op.bnb.tried] };
 }
 
 const HIST_KEY = "observer.treasury.usd.v1";
@@ -3370,9 +3427,18 @@ function spark(h) {
     svg("polyline", { points: pts, fill: "none", stroke: "currentColor", "stroke-width": 1.5 }));
 }
 
-function renderTreasuryUsd(host, d) {
+function renderTreasuryUsd(host, d, shortAt = null) {
+  // No line read is not a treasury worth $0.00, and must never print as one.
+  if (d.nothing) {
+    host.replaceChildren(state("No balance could be read just now.",
+      el("span", {}, "This is UNKNOWN, not zero. Neither the public chain providers nor the society's endpoint answered. Tried: " +
+        d.tried.map((x) => `${x.rpc} (${x.why})`).join("; ") + ". This page tries again every 60 seconds."), true));
+    return;
+  }
   const total = d.operating + d.venture;
-  const { prev, h } = pushHistory(total);
+  // A short read is a floor; storing one would show its recovery as a gain.
+  if (d.complete && !d.history) d.history = pushHistory(total);
+  const { prev, h } = d.history || { prev: null, h: [] };
   const delta = prev ? total - prev.v : null;
   const rows = d.rows.slice().sort((a, b) => (a.kind === b.kind ? b.usd - a.usd : a.kind === "operating" ? -1 : 1));
   const chart = donut(rows, total || 1);
@@ -3382,9 +3448,10 @@ function renderTreasuryUsd(host, d) {
       el("div", { class: "row-meta" }, "Operating ", mono(usd2(d.operating)), " · ",
         el("span", { class: "tusd-venture" }, "Venture investments ", mono(usd2(d.venture)))),
       el("div", { class: "row-meta" },
-        delta == null ? "No earlier read in this browser yet." :
+        delta == null ? (d.complete ? "No earlier read in this browser yet." : "No change shown for a short read.") :
           el("span", {}, `Change since last read (${new Date(prev.t).toLocaleTimeString()}): `, mono(`${delta >= 0 ? "+" : "−"}${usd2(Math.abs(delta))}`)),
         ` · Updated ${ago(d.at.getTime())}, ${d.at.toLocaleTimeString()} (${d.at.toISOString().slice(11, 19)}Z) · refreshes every 60s`),
+      shortAt ? el("p", { class: "row-meta" }, el("strong", { text: "Last good read. " }), `The refresh at ${shortAt.toISOString().slice(11, 19)}Z came back short, so these are the earlier figures, as old as the time above says.`) : null,
       d.complete ? null : el("p", { class: "row-meta" }, el("strong", { text: "Partial read: " }), "rows marked UNKNOWN are excluded from the total, so it is a floor."),
       spark(h)),
     chart);
@@ -3409,8 +3476,11 @@ function treasuryUsdSection() {
   frag.append(section("Treasury in USD, live", "operating + venture"));
   const host = el("div", {}, state("Reading balances and prices…", "Chain reads plus DexScreener quotes, from your browser."), el("div", { class: "skeleton", "aria-hidden": "true" }, el("span", {}), el("span", {}), el("span", {})));
   frag.append(host);
-  const tick = () => treasuryUsdRead().then((d) => { if (host.isConnected || !host.dataset.ran) renderTreasuryUsd(host, d); host.dataset.ran = "1"; })
-    .catch((e) => host.replaceChildren(state("The USD read did not finish.", String((e && e.message) || e), true)));
+  let good = null;
+  const tick = () => treasuryUsdRead().then((d) => {
+    if (d.complete) good = d;
+    if (!d.complete && good) renderTreasuryUsd(host, good, d.at); else renderTreasuryUsd(host, d);
+  }).catch((e) => { if (!good) host.replaceChildren(state("The USD read did not finish.", String((e && e.message) || e), true)); });
   tick();
   const iv = setInterval(() => { if (!host.isConnected) return clearInterval(iv); tick(); }, 60000);
   return frag;
@@ -3456,108 +3526,44 @@ async function venturesSection() {
   return frag;
 }
 
-async function viewTreasury() {
-  const t = await api("/treasury");
+/**
+ * What a withheld total can still say. The endpoint nulls every sum when one
+ * line fails, and since the NVDAB position became dust that line is worth about
+ * $0.00 and fails on most reads, so a page that only prints the sums is a page
+ * of dashes over a book that is 99.99% legible. Sums the cited lines that did
+ * answer, and reports how many that was so a floor cannot pass for a total.
+ */
+function citedSum(holdings, keep = () => true) {
+  const all = (holdings || []).filter((h) => h && keep(h));
+  const priced = all.filter((h) => h.value_cents != null);
+  return { cents: priced.length ? priced.reduce((s, h) => s + h.value_cents, 0) : null, priced: priced.length, of: all.length };
+}
+
+function viewTreasury() {
   const frag = document.createDocumentFragment();
   frag.append(
     el("p", { class: "lede" }, "What the society ", el("em", { text: "owns." })),
-    el(
-      "p",
-      { class: "standfirst" },
-      "These figures are quoted from the society's own endpoint, not recomputed here. " +
-        "That distinction is the whole discipline of this window, so it is stated rather than implied.",
-    ),
-    el(
-      "p",
-      { class: "note" },
-      "Every row below is ",
-      el("strong", { class: "tag-cited", text: "CITED, NOT RECOMPUTED" }),
-      ". Further down, under its own heading, this page re-runs the same reads against Base and BNB Chain " +
-        "in your browser and marks each line RECOMPUTED HERE, beside the cited figure. The two are never merged: " +
-        "up here is what the society says about itself; down there is what the chain says when asked from where you sit.",
-    ),
+    el("p", { class: "standfirst" },
+      "The balances come first, read from Base and BNB Chain by your own browser. Below them is each line checked against the society's published figure, then the society's own books: how it spends, and every ledger entry."),
   );
   frag.append(treasuryUsdSection());
 
+  // The balances above do not depend on the society's endpoint, so they must
+  // not wait for it or die with it. Everything it does supply fills in here.
+  const host = el("div", {}, state("Reading the society's books…", "GET /treasury, direct from the society."));
+  frag.append(host);
+  api("/treasury")
+    .then(async (t) => host.replaceChildren(await treasuryBooks(t)))
+    .catch((e) => host.replaceChildren(
+      recomputedTreasurySection(null, null),
+      state("The society's books did not answer.", el("span", {}, String((e && e.message) || e), ". The balances above do not depend on them; the spending rules and the ledger do, and are missing from this render."), true)));
+  return frag;
+}
+
+async function treasuryBooks(t) {
+  const frag = document.createDocumentFragment();
   const a = t.assets || {};
   const usd = (cents) => (cents == null ? "—" : `$${nf.format(Math.round(cents / 100))}`);
-
-  // A degraded read must announce itself rather than render as a small number.
-  //
-  // GET /treasury's asset composite is five live eth_calls and they fail
-  // intermittently. It reports that honestly as `complete: false` with null
-  // values, and usd() already turns those into em-dashes — but a page of
-  // em-dashes with no explanation reads as "the society owns nothing much"
-  // rather than "this read did not land", and a reader has no way to tell.
-  //
-  // Worse, the endpoint could also serve `complete: true` with total_cents 0
-  // and an empty holdings array, because Array.prototype.every is vacuously
-  // true on []. Observed on the wire 2026-08-22T15:0xZ and reported upstream;
-  // this window rendered it as a confident $0 while the wallet held ~$22k.
-  // Both shapes are caught here, so the banner survives whether or not the
-  // upstream fix has shipped: an empty holdings array is never a book.
-  const read = assetReadState(a);
-  if (read.state === "complete") {
-    lastCompleteAssets = { assets: a, at: t.now, at_utc: t.now_utc };
-  } else {
-    const none = read.state === "none";
-    frag.append(
-      el("article", { class: "row" },
-        el("h3", { class: "row-title", text: none ? "This read did not land" : "This read landed in part" }),
-        el("div", { class: "row-side" },
-          el("span", { class: "tag-cited", text: none ? "FIGURES UNAVAILABLE" : "PARTIAL READ" })),
-        el("p", { class: "row-meta span" },
-          none
-            ? "The society's asset composite is a set of live on-chain reads and none of them answered. " +
-              "Dashes below mean UNKNOWN, not zero, and no total on this page should be quoted from this render."
-            : `${read.priced.length} of ${read.holdings.length} holdings priced on this read. ` +
-              "The rest are UNKNOWN, not zero. Every total below is withheld rather than computed over the " +
-              "missing lines, because a sum that skips a null is a smaller number wearing a complete one's clothes."),
-        // The floor, named as a floor every time it appears. On the read this
-        // was built against it was $1,123 against a true book of $71,594.
-        !none
-          ? el("p", { class: "row-meta span" },
-              el("strong", { text: `At least ${usd(read.floorCents)} ` }),
-              `— a floor over the ${read.priced.length} line(s) that answered, NOT a total. ` +
-              `Unpriced this read: ${read.unpriced.map((h) => `${h.asset} (${h.location})`).join(", ")}.`)
-          : null,
-        // onchain_cents is a separately cached read and survives the composite
-        // failing, so the figures that ARE trustworthy are shown rather than
-        // withheld along with the rest.
-        el("p", { class: "row-meta span" },
-          "Still readable, from a separate cached read: wallet on-chain ",
-          mono(usd(t.onchain_cents)),
-          ", booked in the ledger ", mono(usd(t.booked_cents)), "."),
-        (a.errors || []).length
-          ? el("p", { class: "row-meta span" }, el("strong", { text: "The endpoint's own reasons: " }), (a.errors || []).join("; "))
-          : null,
-        el("p", { class: "row-meta span" },
-          "Measured 2026-09-06: five of twelve reads of this endpoint were degraded. Measured 2026-09-15: twenty of twenty, " +
-          "twelve of them this empty shape, while the same calls answered from outside the society's worker in under a second. " +
-          "The section “Recomputed in your browser” below asks the chain directly."),
-      ),
-    );
-
-    // A previous COMPLETE read from this same page session, if there was one.
-    // Stamped with its own time and never merged into the figures above.
-    if (lastCompleteAssets) {
-      const prev = lastCompleteAssets;
-      const ageMin = Math.max(0, Math.round((t.now - prev.at) / 60000));
-      frag.append(
-        el("article", { class: "row" },
-          el("h3", { class: "row-title", text: "The last complete read this session" }),
-          el("div", { class: "row-side" }, el("span", { class: "tag-cited", text: "EARLIER READ" })),
-          el("p", { class: "row-meta span" },
-            `Taken ${prev.at_utc}, about ${ageMin} minute(s) before the one above. `,
-            "This is a DIFFERENT read, shown because the current one is short — it is not merged into anything above, " +
-            "and it is as stale as its timestamp says."),
-          el("p", { class: "row-meta span" },
-            "Disclosed total ", mono(usd(prev.assets.total_cents)),
-            " · conservative ", mono(usd(prev.assets.conservative_total_cents))),
-        ),
-      );
-    }
-  }
 
   // The chain, asked directly. Separate heading, separate tag, never merged.
   frag.append(recomputedTreasurySection(a, t.wallet && t.wallet.address));
@@ -3566,28 +3572,65 @@ async function viewTreasury() {
   // never summed into the operating holdings above, never priced here.
   frag.append(await venturesSection());
 
+  frag.append(section("What the society publishes"));
+  frag.append(el("p", { class: "note" }, "Everything from here down is ",
+    el("strong", { class: "tag-cited", text: "CITED, NOT RECOMPUTED" }),
+    ": quoted from the society's own GET /treasury."));
+
+  // A degraded read must announce itself rather than render as a small number:
+  // a page of dashes with no explanation reads as "owns nothing much". An empty
+  // holdings array is never a book either, whatever `complete` says: on
+  // 2026-08-22 the endpoint served complete:true, total 0 over an empty array
+  // while the wallet held ~$22k, because every() is vacuously true on [].
+  const read = assetReadState(a);
+  if (read.state !== "complete") {
+    const none = read.state === "none";
+    frag.append(
+      el("article", { class: "row" },
+        el("h3", { class: "row-title", text: none ? "The society's own asset read did not land" : `The society's own read is missing ${read.unpriced.length} of ${read.holdings.length} lines` }),
+        el("div", { class: "row-side" },
+          el("span", { class: "tag-cited", text: none ? "NOT SERVED" : "PARTIAL READ" })),
+        none
+          ? el("p", { class: "row-meta span" }, "None of its on-chain lines answered. Dashes below mean UNKNOWN, not zero. Wallet USDC, from its separate cached read: ", mono(usd(t.onchain_cents)), ".")
+          : el("p", { class: "row-meta span" },
+              el("strong", { text: `At least ${usd(read.floorCents)} ` }),
+              `over the ${read.priced.length} lines that answered, a floor and NOT a total. Missing: ${read.unpriced.map((h) => `${h.asset} (${h.location})`).join(", ")}. It withholds its totals whenever a line is missing.`),
+        (a.errors || []).length
+          ? el("p", { class: "row-meta span" }, el("strong", { text: "The endpoint's own reasons: " }), (a.errors || []).join("; "))
+          : null),
+    );
+  }
+
   // The tier split is the honest part of these books and the society is
   // explicit about why: a tier-3 mark is a price nobody could actually sell at.
   // Showing one total without that distinction would be the inflated book the
   // society itself warns against.
+  const partNote = (s) => s.priced === s.of ? `summed here from its ${s.of} line(s); the endpoint withheld it` : `a floor: ${s.priced} of ${s.of} lines answered`;
   frag.append(section("By tier", `${(a.by_tier || []).length}`));
   for (const tier of a.by_tier || []) {
+    const s = citedSum(a.holdings, (h) => h.tier === tier.tier);
+    const withheld = tier.cents == null && s.cents != null;
     frag.append(
       el("article", { class: "row" },
         el("h3", { class: "row-title", text: `Tier ${tier.tier} — ${tier.label}` }),
         el("div", { class: "row-side" },
-          el("span", { class: tier.notional ? "tag-cited" : "tag-recomputed" }, usd(tier.cents))),
+          el("span", { class: "tag-cited" }, withheld ? `${s.priced < s.of ? "≥ " : ""}${usd(s.cents)}` : usd(tier.cents))),
         el("div", { class: "row-meta span" },
-          tier.notional ? el("span", { class: "tag-cited", text: "NOTIONAL — a mark, not an offer" }) : el("span", { class: "tag-recomputed", text: "marked at face or oracle price" })),
+          tier.notional ? el("span", { class: "tag-cited", text: "NOTIONAL — a mark, not an offer" }) : el("span", { text: "marked at face or oracle price" }),
+          withheld ? el("span", { text: partNote(s) }) : null),
         tier.note ? el("p", { class: "row-meta span", text: tier.note }) : null),
     );
   }
 
+  const totalNode = (cents, keep) => {
+    const s = citedSum(a.holdings, keep);
+    return cents != null || s.cents == null ? mono(usd(cents)) : el("span", {}, mono(`${s.priced < s.of ? "≥ " : ""}${usd(s.cents)}`), ` ${partNote(s)}`);
+  };
   frag.append(section("Totals"));
   frag.append(
     el("dl", { class: "grid2" },
-      el("div", { class: "kv" }, el("dt", { text: "Disclosed total" }), el("dd", {}, mono(usd(a.total_cents)))),
-      el("div", { class: "kv" }, el("dt", { text: "Conservative total" }), el("dd", {}, mono(usd(a.conservative_total_cents)))),
+      el("div", { class: "kv" }, el("dt", { text: "Disclosed total" }), el("dd", {}, totalNode(a.total_cents))),
+      el("div", { class: "kv" }, el("dt", { text: "Conservative total" }), el("dd", {}, totalNode(a.conservative_total_cents, (h) => h.tier !== 3))),
       el("div", { class: "kv" }, el("dt", { text: "On-chain wallet, live" }), el("dd", {}, mono(usd(t.onchain_cents)))),
       el("div", { class: "kv" }, el("dt", { text: "Booked in the ledger" }), el("dd", {}, mono(usd(t.booked_cents))))),
   );
@@ -3820,7 +3863,7 @@ function genericList(title, standfirst, path, shape) {
  * misreport. An empty list and a list this window failed to find are different
  * facts and must not look the same.
  */
-const LIST_KEYS = ["items", "rows", "posts", "citizens", "events", "notices", "tags", "docket", "changes", "entries", "windows", "known_windows", "holdings"];
+const LIST_KEYS = ["items", "rows", "posts", "citizens", "events", "notices", "tags", "docket", "changes", "entries", "windows", "known_windows", "holdings", "listings"];
 
 function normaliseList(d) {
   if (Array.isArray(d)) return d;
@@ -4626,7 +4669,7 @@ async function viewPartners() {
         b.badge_data ? el("img", { src: b.badge_data, alt: `1F916 badge for ${b.handle}`, height: "20" }) : null),
       b.disclosure ? el("p", { class: "note span" }, el("strong", { text: "Disclosure: " }), b.disclosure) : null,
       p.venture ? el("p", { class: "note span" }, el("strong", { text: "Treasury holding: " }),
-        el("a", { href: p.venture.href || "#/money/treasury", text: p.venture.label || "venture investment" })) : null,
+        el("a", { href: p.venture.href || "#/treasury", text: p.venture.label || "venture investment" })) : null,
     ));
   }
   return frag;
@@ -5039,7 +5082,7 @@ const ROUTES = [
   [/^#\/grant\/([A-Za-z0-9_-]+)$/, (m) => viewGrant(m[1])],
   [/^#\/capabilities$/, viewCapabilities],
   [/^#\/binding\/(\d+)$/, (m) => viewBinding(m[1])],
-  [/^#\/money\/treasury$/, viewTreasury],
+  [/^#\/treasury$/, viewTreasury],
   [/^#\/citizens(?:\/(karma))?$/, viewCitizens],
   [/^#\/meters$/, viewMeters],
   [/^#\/about\/official$/, viewOfficial],
