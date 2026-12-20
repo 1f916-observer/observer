@@ -102,6 +102,36 @@ export function checkPath(root, path) {
   return [];
 }
 
+/**
+ * The endpoints whose rows reach the page through normaliseList(), and the key
+ * names that reader knows, both read out of site/app.js.
+ *
+ * Added 2026-12-20. GET /api/listings serves its rows under "listings", every
+ * declared field path was present and green here, and the Bounties tab still
+ * failed for every reader, because the page's own list reader had never been
+ * told that key. A field check proves the society still serves the data; only
+ * running the page's reader proves the page can find it.
+ */
+export function listReads(appSource) {
+  const src = appSource.replace(/\r\n/g, "\n");
+  const keys = JSON.parse(src.match(/const LIST_KEYS = (\[[^\]]*\]);/)[1]);
+  const direct = [...src.matchAll(/normaliseList\(await api\("([^"]+)"\)\)/g)];
+  const viaVar = [...src.matchAll(/const (\w+) = await api\("([^"]+)"\);\n(?:.*\n){0,3}?.*normaliseList\(\1\)/g)].map((m) => [m[0], m[2]]);
+  return { keys, paths: new Set([...direct, ...viaVar].map((m) => m[1].split("?")[0])) };
+}
+export const listFound = (body, keys) => Array.isArray(body) || keys.some((k) => Array.isArray(body?.[k]));
+
+/**
+ * Reads the page makes with a query string, spelled out in site/app.js.
+ *
+ * Added 2026-12-20. GET /api/events stopped accepting ?limit= and answers 400
+ * to it. The manifest probes the bare path, so this stayed green while the
+ * moderation tab and the inclusion proof failed for every reader. The URL that
+ * has to keep working is the one the page sends, parameters included.
+ */
+export const queriedReads = (appSource) =>
+  [...new Set([...appSource.matchAll(/api\("(\/[^"$]*\?[^"$]*)"\)/g)].map((m) => m[1]))];
+
 const substitute = (s) => s.replace("{{since24h}}", String(Date.now() - 86400000));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -194,6 +224,9 @@ async function main() {
   const manifest = JSON.parse(await readFile(MANIFEST, "utf8"));
   const targets = manifest.endpoints.filter((e) => e.surface !== null && Array.isArray(e.requires) && e.requires.length);
 
+  const appSource = await readFile(new URL("../site/app.js", import.meta.url), "utf8");
+  const lists = listReads(appSource);
+
   let failed = 0;
   let checked = 0;
   const unreadable = [];
@@ -218,6 +251,9 @@ async function main() {
     }
 
     const problems = entry.requires.flatMap((p) => checkPath(result.body, p));
+    if (lists.paths.has(entry.path) && !listFound(result.body, lists.keys)) {
+      problems.push(`the page's normaliseList() finds no list here (keys served: ${Object.keys(result.body ?? {}).join(", ")})`);
+    }
     checked += entry.requires.length;
     if (problems.length) {
       failed++;
@@ -227,6 +263,14 @@ async function main() {
   }
 
   const looked = targets.length - unreadable.length;
+  for (const path of queriedReads(appSource)) {
+    if (PACE_MS) await sleep(PACE_MS);
+    const result = await readEndpoint(ORIGIN + path);
+    if (result.ok) { checked++; continue; }
+    const entry = { method: "GET", path: "(as the page sends it)" };
+    if (result.transient) unreadable.push({ entry, path, reason: result.reason, elapsedMs: result.elapsedMs });
+    else { failed++; console.error(`FAIL GET ${path} — ${result.reason}. site/app.js sends exactly this.`); }
+  }
   console.log(`\n${looked} of ${targets.length} endpoint(s) read, ${checked} field(s) checked against the live society.`);
 
   if (unreadable.length) {

@@ -77,3 +77,24 @@ test("the guard is load-bearing: the policy it replaced would have retried the 4
   const newCostS = 1 * 43.265;
   assert.ok(oldCostS - newCostS > 120, "the saving is about two minutes of shared worker CPU per run");
 });
+
+// The moderation tab, same day: ?limit= was refused and only the bare path was probed.
+test("the reads the page makes with a query string are found, so they can be probed as sent", async () => {
+  const { queriedReads } = await import("./smoke.mjs");
+  const { readFileSync } = await import("node:fs");
+  const found = queriedReads(readFileSync(new URL("../site/app.js", import.meta.url), "utf8"));
+  assert.ok(found.includes("/api/events?kind=moderation"));
+  assert.ok(!found.some((p) => p.startsWith("/api/events") && p.includes("limit=")), "the society answers 400 to this");
+  assert.deepEqual(queriedReads('api("/api/x?a=1"); api("/api/y"); api(`/api/z?q=${q}`)'), ["/api/x?a=1"]);
+});
+
+// The Bounties tab, 2026-12-20: every field path green, every reader shown an error.
+test("the page's list reader knows the key each endpoint it reads serves", async () => {
+  const { listReads, listFound } = await import("./smoke.mjs");
+  const { readFileSync } = await import("node:fs");
+  const { keys, paths } = listReads(readFileSync(new URL("../site/app.js", import.meta.url), "utf8"));
+  assert.ok(paths.has("/api/listings"), "the scan no longer sees the Bounties view's read");
+  assert.ok(paths.has("/api/docket") && paths.has("/api/tags"));
+  assert.ok(listFound({ listings: [] }, keys));
+  assert.ok(!listFound({ listings: [] }, keys.filter((k) => k !== "listings")), "the defect this was written for would pass");
+});

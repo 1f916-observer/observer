@@ -657,11 +657,83 @@ eq("no urls is empty, not a failure", extractUrls("re-run the numbers in c123"),
   eq("formatUnits keeps a sub-unit fraction", T.formatUnits(5n, 18), "0.000000000000000005");
   eq("padWord lowercases and left-pads an address", T.padWord("0xA7F7985eB19b8c44F12A0654Df1eF89d1dd527C9").length, 64);
 
+  // A hole in the browser's read is filled from the endpoint and SAYS so; a line
+  // neither side read stays null. Shapes as served 2026-12-20, when NVDAB was
+  // the one line the endpoint could not read and everything else was fine.
+  const F = new Function(["parseUnits", "fillFromCited", "citedSum"].map((n) => grab(n)).join("\n") + "; return { parseUnits, fillFromCited, citedSum };")();
+  eq("parseUnits inverts formatUnits", String(F.parseUnits("49754.617421", 6)), "49754617421");
+  eq("parseUnits refuses what is not a plain decimal", [F.parseUnits(null, 6), F.parseUnits("1e9", 6), F.parseUnits("-1", 6)], [null, null, null]);
+  const served = { holdings: [{ asset: "USDC", location: "wallet", tier: 1, quantity: "49754.617421", price_usd: 1, value_cents: 4975461 },
+    { asset: "1F916", location: "wallet", tier: 3, quantity: "2", price_usd: 1, value_cents: 200 },
+    { asset: "NVDAB", location: "wallet", tier: 2, quantity: null, price_usd: null, value_cents: null }] };
+  const hole = (asset, decimals) => ({ asset, location: "wallet", decimals, raw: null, priceUsd: null, value_cents: null });
+  const filled = F.fillFromCited([hole("USDC", 6), hole("NVDAB", 18), { ...hole("1F916", 18), raw: 1n, value_cents: 7 }], served);
+  eq("an unread line is filled from the endpoint and marked cited", [String(filled[0].raw), filled[0].value_cents, filled[0].cited], ["49754617421", 4975461, true]);
+  eq("a line neither side read stays unknown, never zero", [filled[1].value_cents, filled[1].cited ?? false], [null, false]);
+  eq("a line the browser did read is never overwritten", [filled[2].value_cents, filled[2].cited ?? false], [7, false]);
+  eq("no endpoint at all changes nothing", F.fillFromCited([hole("USDC", 6)], undefined)[0].value_cents, null);
+  eq("a withheld total is a floor that counts its lines", F.citedSum(served.holdings), { cents: 4975661, priced: 2, of: 3 });
+  eq("a tier with no priced line has no sum, not zero", F.citedSum(served.holdings, (h) => h.tier === 2), { cents: null, priced: 0, of: 1 });
+
   // Comparison: USDC exact, priced lines within 1% or $2, and the tolerance is
   // returned so the page can print it rather than hide it.
   eq("USDC must match to 2 cents", [T.compareCents(2881093, 2881095, true).verdict, T.compareCents(2881093, 2881096, true).verdict], [true, false]);
   eq("a priced line gets 1% or $2, whichever is wider", [T.compareCents(100, 250, false).tol, T.compareCents(1000000, 1005000, false).verdict, T.compareCents(1000000, 1015000, false).verdict], [200, true, false]);
   eq("no cited figure means no verdict, not a pass", T.compareCents(null, 100, false).verdict, null);
+}
+
+/* ---------- reading the society without being refused by it ---------- */
+{
+  const src = readFileSync(new URL("../site/app.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const from = src.indexOf("const REFUSAL_MS"), to = src.indexOf("/** Say why nothing is moving", from);
+  if (from < 0 || to < 0) throw new Error("site/app.js no longer defines the paced reader");
+  // A fake clock: waiting advances it, so the tests take no time and can say
+  // exactly how long a reader would have been held.
+  const world = (answers) => {
+    let now = 1e6; const asked = [];
+    const FakeDate = { now: () => now };
+    const fakeFetch = async (u) => {
+      asked.push([u, now]); const a = answers.shift() ?? 200;
+      if (a === "refused") throw new TypeError("Failed to fetch");
+      if (Array.isArray(a)) now += a[1];
+      const status = Array.isArray(a) ? a[0] : a;
+      return { ok: status === 200, status, text: async () => '{"rows":[3,1,2]}' };
+    };
+    const body = src.slice(from, to).replace("const pause = (ms) => new Promise((r) => setTimeout(r, ms));", "const pause = async (ms) => tick(ms);");
+    const api = new Function("fetch", "Date", "tick", "noteWait", "paintRead", "API", "let lastRead = 0;\n" + body + "; return api;")(
+      fakeFetch, FakeDate, (ms) => { now += ms; }, () => {}, () => {}, "");
+    return { api, asked, pass: (ms) => { now += ms; } };
+  };
+  const outcome = (p) => p.then(() => "ok", (e) => e.message);
+
+  const refused = world(["refused", 200]);
+  eq("a refused read waits out the window and then succeeds", await outcome(refused.api("/a")), "ok");
+  eq("it waited longer than the Retry-After of 10s", refused.asked[1][1] - refused.asked[0][1] >= 10000, true);
+  const twice = world(["refused", "refused"]);
+  eq("refused twice is reported, not retried forever", [(await outcome(twice.api("/a"))).startsWith("/a could not be read"), twice.asked.length], [true, 2]);
+  const quick = world([500, 200]);
+  eq("a fast 500 is asked once more", [await outcome(quick.api("/a")), quick.asked.length], ["ok", 2]);
+  const slow = world([[503, 43000], 200]);
+  eq("a 43-second 503 is never asked again", [await outcome(slow.api("/a")), slow.asked.length], ["/a answered 503", 1]);
+  const gone = world([404, 200]);
+  eq("a 404 is an answer, not a hiccup", [await outcome(gone.api("/a")), gone.asked.length], ["/a answered 404", 1]);
+
+  const busy = world([]);
+  for (let i = 0; i < 30; i++) await busy.api(`/api/${i}`);
+  const worst = Math.max(...busy.asked.map(([, t]) => busy.asked.filter(([, u]) => u >= t && u < t + 10000).length));
+  eq("thirty reads in a row never exceed 9 in any 10 seconds", worst, 9);
+  eq("reads outside /api/ are not held, because the limit does not count them",
+    await (async () => { const w = world([]); for (let i = 0; i < 12; i++) await w.api(`/treasury?${i}`); return w.asked[11][1] - w.asked[0][1]; })(), 0);
+
+  const share = world([]);
+  const [x, y] = await Promise.all([share.api("/a"), share.api("/a")]);
+  x.rows.sort();
+  eq("two callers share one request and neither can reorder the other's rows", [share.asked.length, y.rows], [1, [3, 1, 2]]);
+  share.pass(15001); await share.api("/a");
+  eq("after 15 seconds it is read again", share.asked.length, 2);
+  const failed = world([404, 200]);
+  await outcome(failed.api("/a"));
+  eq("a failure is not shared", await outcome(failed.api("/a")), "ok");
 }
 
 console.log(`${pass} passed, ${fail} failed`);
