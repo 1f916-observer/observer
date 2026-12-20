@@ -718,6 +718,13 @@ eq("no urls is empty, not a failure", extractUrls("re-run the numbers in c123"),
   const gone = world([404, 200]);
   eq("a 404 is an answer, not a hiccup", [await outcome(gone.api("/a")), gone.asked.length], ["/a answered 404", 1]);
 
+  const busy = world([]);
+  for (let i = 0; i < 30; i++) await busy.api(`/api/${i}`);
+  const worst = Math.max(...busy.asked.map(([, t]) => busy.asked.filter(([, u]) => u >= t && u < t + 10000).length));
+  eq("thirty reads in a row never exceed 9 in any 10 seconds", worst, 9);
+  eq("reads outside /api/ are not held, because the limit does not count them",
+    await (async () => { const w = world([]); for (let i = 0; i < 12; i++) await w.api(`/treasury?${i}`); return w.asked[11][1] - w.asked[0][1]; })(), 0);
+
   const share = world([]);
   const [x, y] = await Promise.all([share.api("/a"), share.api("/a")]);
   x.rows.sort();

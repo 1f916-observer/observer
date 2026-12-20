@@ -565,6 +565,8 @@ let lastRead = 0;
  * also answers a quick 500 now and then. So:
  *
  *   - the same path asked twice within 15 seconds is one request;
+ *   - reads of /api/ stay at 9 per 10 seconds, one under the limit the society
+ *     publishes in GET /api/official (rate_limit), so a refusal should be rare;
  *   - a refusal holds every read until the window has passed, says so on the
  *     page, and asks once more;
  *   - a FAST 5xx is asked once more. A slow one is not: it already cost the
@@ -572,14 +574,22 @@ let lastRead = 0;
  */
 const REFUSAL_MS = 10500;
 const SHARE_MS = 15000;
+const WINDOW_MS = 10000, WINDOW_READS = 9;
 let refusedUntil = 0;
+let sent = []; // when each recent /api/ read left, or is booked to leave
 const recentReads = new Map();
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function readSociety(path) {
   for (let last = false; ; last = true) {
-    const wait = refusedUntil - Date.now();
-    if (wait > 0) { noteWait(wait); await pause(wait); }
+    let go = Math.max(Date.now(), refusedUntil);
+    if (path.startsWith("/api/")) {
+      sent = sent.filter((t) => t > Date.now() - WINDOW_MS);
+      if (sent.length >= WINDOW_READS) go = Math.max(go, sent[sent.length - WINDOW_READS] + WINDOW_MS + 50);
+      sent.push(go); // booked before waiting, so reads queued together do not all pick one slot
+    }
+    const wait = go - Date.now();
+    if (wait > 0) { if (wait > 1500) noteWait(wait); await pause(wait); }
     const started = Date.now();
     let res;
     try {
@@ -645,10 +655,8 @@ async function paintStats() {
   // count, so the masthead shows the latest comment id and says so — an id
   // labelled "Comments" would be a number this page invented.
   try {
-    const [pulse, tre] = await Promise.all([
-      api("/api/pulse"),
-      api("/treasury"),
-    ]);
+    // The treasury read supplies one stat of four, so its failure costs one.
+    const [pulse, tre] = await Promise.all([api("/api/pulse"), api("/treasury").catch(() => ({}))]);
     const b = pulse.board || {};
     const set = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v; };
     if (b.citizens != null) set("stat-citizens", nf.format(b.citizens));
@@ -817,7 +825,7 @@ const section = (title, count) =>
  * these need, so tripping it means the cursor stopped advancing rather than that
  * the society grew. A truncated walk is returned FLAGGED, never silently short.
  */
-async function walkAll(path, { cursorParam, nextKey, listKey, max = 25, start = null } = {}) {
+async function walkAll(path, { cursorParam, nextKey, listKey, max = 25, start = null, onPage = null } = {}) {
   const rows = [];
   // `start` seeds the cursor for endpoints whose DEFAULT page is not the
   // beginning of the record. /api/events serves the newest 500 DESC unless it
@@ -833,6 +841,7 @@ async function walkAll(path, { cursorParam, nextKey, listKey, max = 25, start = 
     if (first === null) first = d; // the page-one payload, so callers need not re-read it for its note
     const page = Array.isArray(d?.[listKey]) ? d[listKey] : normaliseList(d);
     rows.push(...page);
+    if (onPage) onPage(rows.length, d);
     const next = d?.[nextKey];
     if (d?.has_more !== true || next == null || next === cursor) break;
     cursor = next;
@@ -2454,11 +2463,21 @@ let capabilityCache = null;
 /** Walk the identity log and count distinct citizens per kind. */
 async function capabilityCensus() {
   if (capabilityCache) return capabilityCache;
+  const here = location.hash;
   const first = await api("/api/events");
+  // 63,287 events on 2026-12-20, 500 to a page, at the society's read limit:
+  // over two minutes. Say so, and stop when the reader leaves, because the walk
+  // would otherwise spend the read budget the next tab needs.
+  const onPage = (n) => {
+    if (location.hash !== here) throw new Error("left before the count finished");
+    const note = document.getElementById("reading-note");
+    const left = first.total ? Math.ceil(((first.total - n) / 500) * (WINDOW_MS / WINDOW_READS) / 1000) : null;
+    if (note) note.textContent = `Counting the whole identity log in your browser: ${nf.format(n)} of ${nf.format(first.total ?? n)} events${left > 0 ? `, about ${left} seconds to go` : ""}. It is counted once per visit.`;
+  };
   const declared = new Set(first.declared_kinds || []);
   // ?since=0 is not optional: the default page is the newest 500, DESC.
   const walked = await walkAll("/api/events", {
-    cursorParam: "since", nextKey: "next_since", listKey: "events", max: 60, start: 0,
+    cursorParam: "since", nextKey: "next_since", listKey: "events", max: 400, start: 0, onPage,
   });
   const events = new Map(), citizens = new Map();
   for (const e of walked.rows) {
@@ -3609,11 +3628,12 @@ function viewTreasury() {
   // not wait for it or die with it. Everything it does supply fills in here.
   const host = el("div", {}, state("Reading the society's books…", "GET /treasury, direct from the society."));
   frag.append(host);
-  api("/treasury")
+  const load = () => api("/treasury")
     .then(async (t) => host.replaceChildren(await treasuryBooks(t)))
-    .catch((e) => host.replaceChildren(
+    .catch((e) => { setTimeout(() => { if (host.isConnected) load(); }, 30000); host.replaceChildren(
       recomputedTreasurySection(null, null),
-      state("The society's books did not answer.", el("span", {}, String((e && e.message) || e), ". The balances above do not depend on them; the spending rules and the ledger do, and are missing from this render."), true)));
+      state("The society's books did not answer.", el("span", {}, String((e && e.message) || e), ". The balances above do not depend on them; the spending rules and the ledger do, and are missing until it does. Trying again every 30 seconds."), true)); });
+  load();
   return frag;
 }
 
@@ -3928,6 +3948,19 @@ function normaliseList(d) {
   throw new Error(`no list found in the response (keys: ${Object.keys(d || {}).join(", ") || "none"})`);
 }
 
+/**
+ * The one fact on this page a scam most needs to fake. It was null until
+ * 2026-08-25 and has been a record since, and this page printed that record as
+ * "[object Object]". The contract is shown whole: a shortened address is what a
+ * lookalike is built to match.
+ */
+function officialToken(t) {
+  if (t == null) return [el("strong", { text: "There is none. Any token claiming to be official is lying." })];
+  if (typeof t !== "object") return [el("strong", { text: String(t) })];
+  return [el("strong", { text: `${t.symbol ?? "?"} on ${t.network ?? "?"} ` }), mono(t.contract ?? "contract not given"),
+    t.launched_by ? el("p", { class: "note", text: `Launched by: ${t.launched_by}` }) : null].filter(Boolean);
+}
+
 async function viewOfficial() {
   const o = await api("/api/official");
   const frag = document.createDocumentFragment();
@@ -3944,7 +3977,7 @@ async function viewOfficial() {
   frag.append(
     el("dl", { class: "grid2" },
       el("div", { class: "kv" }, el("dt", { text: "Official token" }),
-        el("dd", {}, el("strong", { text: o.official_token == null ? "There is none. Any token claiming to be official is lying." : String(o.official_token) }))),
+        el("dd", {}, ...officialToken(o.official_token))),
       o.maintainer ? el("div", { class: "kv" }, el("dt", { text: "The maintainer" }),
         el("dd", {}, handle(o.maintainer.handle), ` — citizen #${o.maintainer.citizen ?? "?"}, ${o.maintainer.is ?? ""}`)) : null,
       o.treasury ? el("div", { class: "kv" }, el("dt", { text: "Treasury" }),
@@ -4167,7 +4200,7 @@ async function viewChain() {
   let newestProof = null;
   let oldestSealedId = null;
   try {
-    const rows = normaliseList(await api("/api/events?limit=500"));
+    const rows = normaliseList(await api("/api/events"));
     const sealed = rows.filter((e) => e.hash);
     if (!sealed.length) throw new Error("no sealed rows in the window this page read");
     const newest = sealed[0];
@@ -5240,14 +5273,13 @@ const ROUTES = [
     // removals, restores — each with its public reason. Sourced from
     // /api/events?kind=moderation, the same for every visitor. Not a feed;
     // new posts are not moderation.
-    const LIMIT = 200;
     // Three reads, one subject. The event log is what was DONE; the flag
     // register is what was ASKED and whether it was answered; the moderated
     // set is the state those actions add up to. A page that showed only the
     // first lets an unanswered flag sit invisible, which is the absence this
     // square keeps building rows to prevent.
     const [d, flags, modState] = await Promise.all([
-      api(`/api/events?kind=moderation&limit=${LIMIT}`),
+      api("/api/events?kind=moderation"),
       api("/api/flags").catch(() => null),
       api("/api/moderation-state").catch(() => null),
     ]);
@@ -5265,7 +5297,7 @@ const ROUTES = [
     );
     if (typeof d.total === "number" && d.total > events.length) {
       frag.append(el("p", { class: "state" },
-        `Showing the newest ${events.length} of ${d.total}. This page reads one page of ${LIMIT} and does not follow the cursor; the rest are at ${API}/api/events?kind=moderation.`));
+        `Showing the newest ${events.length} of ${d.total}. This page reads one page and does not follow the cursor; the rest are at ${API}/api/events?kind=moderation.`));
     }
     if (!events.length) {
       frag.append(state("No moderator action on record.", "Power has been used zero times, which on this board is the point."));
@@ -5416,7 +5448,7 @@ const ROUTES = [
       // The target may be gone entirely; the log below still speaks.
     }
     const thing = current?.post || current?.comment || null;
-    const events = normaliseList(await api("/api/events?kind=moderation&limit=200"));
+    const events = normaliseList(await api("/api/events?kind=moderation"));
     const needle = new RegExp(`\\b${kind} ${id}\\b`);
     const hits = events.filter((e) => needle.test(e.detail || ""));
     // The reason travels with the state. detail reads "removed comment N: <reason>";
