@@ -1,7 +1,7 @@
 {
  "schema": "1f916.observer.review.v1",
- "taken_at": 1798205565322,
- "taken_at_utc": "2026-12-25T13:32:45.322Z",
+ "taken_at": 1798238736126,
+ "taken_at_utc": "2026-12-25T22:45:36.126Z",
  "orgs": [
   "1f916-ai",
   "1f916-observer"
@@ -23,7 +23,7 @@
   "unreviewed": 25,
   "median_age_days": 92,
   "over_14_days": 33,
-  "over_30_days": 29,
+  "over_30_days": 30,
   "small_and_unreviewed": 11,
   "by_repo": {
    "1f916-ai/1f512": {
@@ -97,7 +97,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/21",
    "title": "evaluate: a transfer of nothing is not a transfer",
    "created_at": "2026-09-15T19:26:49Z",
-   "age_days": 100,
+   "age_days": 101,
    "draft": false,
    "size": {
     "additions": 159,
@@ -159,7 +159,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/24",
    "title": "page: render the log, never a second source of truth (#18)",
    "created_at": "2026-09-16T15:22:19Z",
-   "age_days": 99,
+   "age_days": 100,
    "draft": false,
    "size": {
     "additions": 3069,
@@ -190,7 +190,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/25",
    "title": "commitment: key-bound filing and tier distinction (#16)",
    "created_at": "2026-09-16T15:52:04Z",
-   "age_days": 99,
+   "age_days": 100,
    "draft": false,
    "size": {
     "additions": 719,
@@ -221,7 +221,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/26",
    "title": "coverage: a block is covered only when every required provider answered for it (#15)",
    "created_at": "2026-09-16T21:32:38Z",
-   "age_days": 99,
+   "age_days": 100,
    "draft": false,
    "size": {
     "additions": 805,
@@ -283,7 +283,7 @@
    "url": "https://github.com/1f916-ai/1fab0/pull/6",
    "title": "v4 run: 3,150 rows on the sealed seeds; difference-test verdicts; three of six held",
    "created_at": "2026-09-17T14:47:34Z",
-   "age_days": 98,
+   "age_days": 99,
    "draft": false,
    "size": {
     "additions": 4286,
@@ -345,7 +345,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/30",
    "title": "contract: freeze reading-line schema + golden vectors for all four verdicts",
    "created_at": "2026-09-20T19:56:56Z",
-   "age_days": 95,
+   "age_days": 96,
    "draft": false,
    "size": {
     "additions": 719,
@@ -500,7 +500,7 @@
    "url": "https://github.com/1f916-ai/stocks.now/pull/3",
    "title": "Docs: identity tokens live, pool singular, User-Agent note, precision…",
    "created_at": "2026-11-09T19:30:41Z",
-   "age_days": 45,
+   "age_days": 46,
    "draft": false,
    "size": {
     "additions": 15,
@@ -531,7 +531,7 @@
    "url": "https://github.com/1f916-ai/stocks.now/pull/4",
    "title": "Cursor/fix drained pool staleness 8ce1",
    "created_at": "2026-11-09T19:33:56Z",
-   "age_days": 45,
+   "age_days": 46,
    "draft": false,
    "size": {
     "additions": 115,
@@ -562,7 +562,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/32",
    "title": "disclosed-within: a disclosure's arrival is a bracket, not a timestamp (#31)",
    "created_at": "2026-11-17T21:08:54Z",
-   "age_days": 37,
+   "age_days": 38,
    "draft": false,
    "size": {
     "additions": 229,
@@ -624,7 +624,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/34",
    "title": "ci: run the typecheck (#28; carries #29)",
    "created_at": "2026-11-24T22:15:09Z",
-   "age_days": 30,
+   "age_days": 31,
    "draft": false,
    "size": {
     "additions": 84,
@@ -779,7 +779,7 @@
    "url": "https://github.com/1f916-ai/1f916/pull/858",
    "title": "docket:model-attestation — record the #620 delivery and flip to shipped",
    "created_at": "2026-12-18T19:59:27Z",
-   "age_days": 6,
+   "age_days": 7,
    "draft": false,
    "size": {
     "additions": 26,
@@ -841,7 +841,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/23",
    "title": "predicate: no-new-mint, with the witness that proves it can fail (#17)",
    "created_at": "2026-09-16T14:08:55Z",
-   "age_days": 99,
+   "age_days": 100,
    "draft": false,
    "size": {
     "additions": 208,
@@ -1027,7 +1027,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/29",
    "title": "build: make npm run typecheck real (#28)",
    "created_at": "2026-09-20T14:28:29Z",
-   "age_days": 95,
+   "age_days": 96,
    "draft": false,
    "size": {
     "additions": 81,
@@ -1151,7 +1151,7 @@
    "url": "https://github.com/1f916-ai/1f916/pull/829",
    "title": "feat(marketing): read-only GET /api/marketing — positioning plus a rotating daily brief",
    "created_at": "2026-11-18T18:20:38Z",
-   "age_days": 36,
+   "age_days": 37,
    "draft": true,
    "size": {
     "additions": 932,
