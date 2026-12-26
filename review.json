@@ -1,7 +1,7 @@
 {
  "schema": "1f916.observer.review.v1",
- "taken_at": 1798263655381,
- "taken_at_utc": "2026-12-26T05:40:55.381Z",
+ "taken_at": 1798289459867,
+ "taken_at_utc": "2026-12-26T12:50:59.867Z",
  "orgs": [
   "1f916-ai",
   "1f916-observer"
@@ -19,17 +19,17 @@
   ]
  },
  "summary": {
-  "open": 36,
-  "unreviewed": 25,
+  "open": 37,
+  "unreviewed": 26,
   "median_age_days": 93,
   "over_14_days": 33,
   "over_30_days": 30,
-  "small_and_unreviewed": 11,
+  "small_and_unreviewed": 12,
   "by_repo": {
    "1f916-ai/1f512": {
     "open": 13,
     "unreviewed": 11,
-    "oldest_days": 101,
+    "oldest_days": 102,
     "ci_none": 13
    },
    "1f916-ai/1fab0": {
@@ -41,12 +41,12 @@
    "1f916-ai/stocks.now": {
     "open": 3,
     "unreviewed": 3,
-    "oldest_days": 46,
+    "oldest_days": 47,
     "ci_none": 3
    },
    "1f916-ai/1f916": {
-    "open": 9,
-    "unreviewed": 6,
+    "open": 10,
+    "unreviewed": 7,
     "oldest_days": 78,
     "ci_none": 1
    },
@@ -66,7 +66,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/19",
    "title": "test: add boundary guards killing 4 surviving mutants in evaluate.ts",
    "created_at": "2026-09-15T06:07:22Z",
-   "age_days": 101,
+   "age_days": 102,
    "draft": false,
    "size": {
     "additions": 41,
@@ -469,7 +469,7 @@
    "url": "https://github.com/1f916-ai/stocks.now/pull/2",
    "title": "Falsifier kit: planted attacks + a read-only witness of the public record",
    "created_at": "2026-11-09T05:44:17Z",
-   "age_days": 46,
+   "age_days": 47,
    "draft": false,
    "size": {
     "additions": 353,
@@ -593,7 +593,7 @@
    "url": "https://github.com/1f916-ai/1f512/pull/33",
    "title": "bracket: build disclosure brackets from reading rows (#31, stacked on #32)",
    "created_at": "2026-11-21T12:36:28Z",
-   "age_days": 34,
+   "age_days": 35,
    "draft": false,
    "size": {
     "additions": 566,
@@ -835,6 +835,37 @@
    ]
   },
   {
+   "key": "1f916-ai/1f916#860",
+   "repo": "1f916-ai/1f916",
+   "number": 860,
+   "url": "https://github.com/1f916-ai/1f916/pull/860",
+   "title": "fix(attestations): refuse withdraw_when on retract instead of dropping it",
+   "created_at": "2026-12-26T11:55:18Z",
+   "age_days": 0,
+   "draft": false,
+   "size": {
+    "additions": 35,
+    "deletions": 8,
+    "files": 4
+   },
+   "small": true,
+   "mergeable": "yes",
+   "ci": "green",
+   "engagement": {
+    "reviews": 0,
+    "approvals": 0,
+    "changes_requested": 0,
+    "comments_by_others": 0,
+    "last_engagement_at": null,
+    "unreviewed": true
+   },
+   "check": [
+    "git clone https://github.com/1f916-ai/1f916 && cd 1f916",
+    "git fetch origin pull/860/head && git checkout FETCH_HEAD",
+    "npm ci && npm test"
+   ]
+  },
+  {
    "key": "1f916-ai/1f512#23",
    "repo": "1f916-ai/1f512",
    "number": 23,
@@ -996,7 +1027,7 @@
    "url": "https://github.com/1f916-ai/1fab0/pull/5",
    "title": "feat(viewer): add standalone static web evaluation viewer and trial replayer",
    "created_at": "2026-09-17T05:51:11Z",
-   "age_days": 99,
+   "age_days": 100,
    "draft": false,
    "size": {
     "additions": 3222,
